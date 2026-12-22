@@ -14,7 +14,7 @@ import type { DocRepository } from './doc-repository.interface'
 import { DocHttpRepository } from './doc-http-repository'
 
 // Экземпляр репозитория базы знаний:
-// Использует реальный REST API бэкенд на порту 5000 с автоматическим fallback на LocalStorage при оффлайне.
+// Использует реальный REST API бэкенд на порту 5001 с автоматическим fallback на LocalStorage при оффлайне.
 const repository: DocRepository = new DocHttpRepository()
 
 export class DocApiService {

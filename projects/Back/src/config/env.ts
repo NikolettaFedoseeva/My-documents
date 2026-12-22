@@ -23,7 +23,7 @@ if (jwtSecret.length < MIN_JWT_SECRET_LENGTH) {
 }
 
 export const env = {
-  port: Number(process.env.PORT) || 5000,
+  port: Number(process.env.PORT) || 5001,
   isProduction: process.env.NODE_ENV === 'production',
   /** За обратным прокси (nginx, Render и т.п.) нужно TRUST_PROXY=1, иначе лимиты запросов считаются по IP прокси */
   trustProxy: process.env.TRUST_PROXY === '1',

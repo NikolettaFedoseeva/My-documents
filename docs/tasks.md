@@ -315,7 +315,7 @@
     - [x] Автоматическое сохранение состояния звука в `localStorage` (`lern_sound_muted`).
 - [x] **Этап 16. Комплексная интеграция фронтенда с REST API бэкенда и облаком Supabase** 🌐 ⚡ ⭐
   - [x] **16.1. Единый API-клиент и конфигурация эндпоинтов (`src/shared/api`)** ⭐
-    - [x] Модуль конфигурации `src/shared/api/config.ts` с динамическим `API_BASE_URL` (`VUE_APP_API_URL || 'http://localhost:5000/api'`).
+    - [x] Модуль конфигурации `src/shared/api/config.ts` с динамическим `API_BASE_URL` (`VUE_APP_API_URL || 'http://localhost:5001/api'`).
     - [x] Централизованный генератор заголовков `getAuthHeaders()` с подстановкой Bearer JWT-токена.
     - [x] Отказоустойчивый клиент `apiFetch` с таймаутами и типизацией.
   - [x] **16.2. Синхронизация аутентификации и профилей (`entities/auth` & `entities/user`)** ⭐

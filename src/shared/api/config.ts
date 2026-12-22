@@ -3,7 +3,7 @@
  */
 
 export const API_BASE_URL =
-  process.env.VUE_APP_API_URL || 'http://localhost:5000/api'
+  process.env.VUE_APP_API_URL || 'http://localhost:5001/api'
 
 /**
  * Получение стандартных заголовков авторизации с Bearer-токеном

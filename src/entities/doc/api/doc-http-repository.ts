@@ -2,6 +2,8 @@ import type {
   DocCategory,
   DocItem,
   CourseCodex,
+  CourseDto,
+  DocCategoryDto,
   CreateDocDto,
   UpdateDocDto,
   CreateCategoryDto,
@@ -11,6 +13,7 @@ import type {
 } from '../types'
 import type { DocRepository } from './doc-repository.interface'
 import { DocLocalRepository } from './doc-local-repository'
+import { DocAdapter } from '../adapters/doc-adapter'
 import { API_BASE_URL, getAuthHeaders } from '@/shared/api'
 
 const COURSES_API_URL = `${API_BASE_URL}/courses`
@@ -34,7 +37,7 @@ export class DocHttpRepository implements DocRepository {
       })
       if (response.ok) {
         const data = await response.json()
-        return data as CourseCodex[]
+        return (Array.isArray(data) ? data : []).map((c: CourseDto) => DocAdapter.toCourse(c))
       }
     } catch (e) {
       // Сервер бэкенда недоступен — используем локальный fallback
@@ -48,7 +51,7 @@ export class DocHttpRepository implements DocRepository {
         headers: this.getHeaders(),
       })
       if (response.ok) {
-        return (await response.json()) as CourseCodex
+        return DocAdapter.toCourse(await response.json())
       }
     } catch (e) {
       // Fallback
@@ -62,7 +65,7 @@ export class DocHttpRepository implements DocRepository {
         headers: this.getHeaders(),
       })
       if (response.ok) {
-        return (await response.json()) as CourseCodex
+        return DocAdapter.toCourse(await response.json())
       }
     } catch (e) {
       // Fallback
@@ -79,7 +82,7 @@ export class DocHttpRepository implements DocRepository {
       })
       if (response.ok) {
         const data = await response.json()
-        return data.course as CourseCodex
+        return DocAdapter.toCourse(data.course)
       }
     } catch (e) {
       // Fallback
@@ -96,7 +99,7 @@ export class DocHttpRepository implements DocRepository {
       })
       if (response.ok) {
         const data = await response.json()
-        return data.course as CourseCodex
+        return DocAdapter.toCourse(data.course)
       }
     } catch (e) {
       // Fallback
@@ -129,7 +132,7 @@ export class DocHttpRepository implements DocRepository {
         if (data.course) {
           // Синхронизируем с локальным хранилищем для мгновенной доступности офлайн
           await this.fallbackRepo.importCourse(data.course, options)
-          return data.course as CourseCodex
+          return DocAdapter.toCourse(data.course)
         }
       }
     } catch (e) {
@@ -147,7 +150,8 @@ export class DocHttpRepository implements DocRepository {
         headers: this.getHeaders(),
       })
       if (response.ok) {
-        return (await response.json()) as DocCategory[]
+        const data = await response.json()
+        return (Array.isArray(data) ? data : []).map((c: DocCategoryDto) => DocAdapter.toCategory(c))
       }
     } catch (e) {
       // Fallback
@@ -161,7 +165,7 @@ export class DocHttpRepository implements DocRepository {
         headers: this.getHeaders(),
       })
       if (response.ok) {
-        return (await response.json()) as DocItem
+        return DocAdapter.toDoc(await response.json())
       }
     } catch (e) {
       // Fallback
@@ -178,7 +182,7 @@ export class DocHttpRepository implements DocRepository {
       })
       if (response.ok) {
         const data = await response.json()
-        return data.category as DocCategory
+        return DocAdapter.toCategory(data.category)
       }
     } catch (e) {
       // Fallback
@@ -195,7 +199,7 @@ export class DocHttpRepository implements DocRepository {
       })
       if (response.ok) {
         const data = await response.json()
-        return data.category as DocCategory
+        return DocAdapter.toCategory(data.category)
       }
     } catch (e) {
       // Fallback
@@ -225,7 +229,7 @@ export class DocHttpRepository implements DocRepository {
       })
       if (response.ok) {
         const data = await response.json()
-        return data.doc as DocItem
+        return DocAdapter.toDoc(data.doc)
       }
     } catch (e) {
       // Fallback
@@ -242,7 +246,7 @@ export class DocHttpRepository implements DocRepository {
       })
       if (response.ok) {
         const data = await response.json()
-        return data.doc as DocItem
+        return DocAdapter.toDoc(data.doc)
       }
     } catch (e) {
       // Fallback

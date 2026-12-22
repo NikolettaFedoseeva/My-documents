@@ -117,7 +117,33 @@ VALUES (
   'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80'
 ) ON CONFLICT (email) DO NOTHING;
 
--- 3. Базовый курс Vue 3
+-- 3. Автор (пароль: author123)
+INSERT INTO public.users (id, email, password_hash, name, role, xp, level, avatar)
+VALUES (
+  'usr-author-1',
+  'author@lern.ru',
+  '$2a$10$ajvhIiEW2GQFpQqsFEfcm.4PsdNdvar.mvTDvsd.jPc87KluQkxRC',
+  'Мария (Автор)',
+  'author',
+  1200,
+  3,
+  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&q=80'
+) ON CONFLICT (email) DO NOTHING;
+
+-- 4. Преподаватель (пароль: teacher123)
+INSERT INTO public.users (id, email, password_hash, name, role, xp, level, avatar)
+VALUES (
+  'usr-teacher-1',
+  'teacher@lern.ru',
+  '$2a$10$R.8MEEUAFqhjhng9AtJggONDgJhOdLGI5nKLseNrIna7uX6cxgWr6',
+  'Елена (Преподаватель)',
+  'teacher',
+  1800,
+  4,
+  'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=150&q=80'
+) ON CONFLICT (email) DO NOTHING;
+
+-- 5. Базовый курс Vue 3
 INSERT INTO public.courses (id, slug, title, description, badge, icon, "order")
 VALUES (
   'vue3-mastery',

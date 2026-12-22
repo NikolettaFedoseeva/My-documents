@@ -127,6 +127,60 @@ export interface CourseCodex {
   updatedAt: string
 }
 
+/**
+ * Статья в том виде, как её отдаёт REST API бэкенда (автора, статуса и времени чтения там может не быть).
+ * В модель DocItem статью превращает DocAdapter.toDoc().
+ */
+export interface DocItemDto {
+  id: string
+  categoryId?: string
+  code?: string
+  title: string
+  description?: string
+  author?: Partial<DocItem['author']> | null
+  updatedAt?: string
+  readTimeMinutes?: number
+  tags?: string[]
+  sections?: DocSectionContent[]
+  usefulCount?: number
+  notUsefulCount?: number
+  /** Сервер может прислать произвольную строку (например, 'pending') — неизвестные значения отбрасываются */
+  status?: string
+  flashcard?: DocFlashcardData | null
+  quiz?: DocQuiz | null
+}
+
+/** Модуль (категория) курса в ответе API */
+export interface DocCategoryDto extends Omit<DocCategory, 'items'> {
+  items?: DocItemDto[]
+}
+
+/**
+ * Курс в том виде, как его отдаёт REST API бэкенда.
+ * В таблице courses нет автора, категории, статуса публикации и т.п., поэтому все эти поля необязательны.
+ * В модель CourseCodex курс превращает DocAdapter.toCourse().
+ */
+export interface CourseDto {
+  id: string
+  slug?: string
+  title: string
+  description?: string
+  badge?: string
+  icon?: string
+  category?: string
+  level?: CourseCodex['level']
+  author?: Partial<CourseCodex['author']> | null
+  tags?: string[]
+  isPublished?: boolean
+  modules?: DocCategoryDto[]
+  modulesCount?: number
+  chaptersCount?: number
+  totalChapters?: number
+  estimatedHours?: number
+  createdAt?: string
+  updatedAt?: string
+}
+
 export interface DocBookmark {
   id: string
   docId: string

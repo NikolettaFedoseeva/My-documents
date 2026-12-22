@@ -95,7 +95,7 @@
 - Интерактивная витрина компонентов доступна по маршруту `/ui-kit`.
 
 ### 10. 🗄️ Backend & Облачная База Данных Supabase
-- Микросервис на **Node.js + Express + TypeScript** (`projects/Back`) на порту 5000.
+- Микросервис на **Node.js + Express + TypeScript** (`projects/Back`) на порту 5001.
 - Облачная база данных **PostgreSQL в Supabase** (`gywehqprnrnxqxtxskyf.supabase.co`).
 - Настроена безопасность Row Level Security (RLS), разделение публичного и сервисного клиентов (`supabaseAdmin`).
 - JWT-авторизация, хэширование паролей солью (bcryptjs), RBAC-контроль доступа.
@@ -194,7 +194,7 @@ cd ../..
 ```bash
 cd projects/Back
 npm run dev
-# Сервер запустится на http://localhost:5000
+# Сервер запустится на http://localhost:5001
 ```
 
 ### 3. Запуск фронтенда
