@@ -46,6 +46,23 @@ describe('XP считает сервер', () => {
     expect((await chapter(true)).body.xp).toBe(150)
   })
 
+  const profile = () => getDb().tables.users.find((u) => u.id === 'usr-student-1')!
+
+  test('начисление не стирает XP профиля, если прогресс отстал', async () => {
+    profile().xp = 1200
+    getDb().seed('user_progress', [{ user_id: 'usr-student-1', xp: 100 }])
+
+    expect((await chapter(true)).body.xp).toBe(1250)
+    expect(profile().xp).toBe(1250)
+    expect((await chapter(false)).body.xp).toBe(1200)
+    expect(profile().xp).toBe(1200)
+  })
+
+  test('новая запись прогресса начинается с XP профиля', async () => {
+    profile().xp = 350
+    expect((await request(app).get('/api/progress/me').set(student())).body.xp).toBe(350)
+  })
+
   test('несуществующая глава → 404 без XP', async () => {
     const res = await post('/progress/toggle-chapter', { chapterId: 'выдуманная', completed: true })
     expect(res.status).toBe(404)

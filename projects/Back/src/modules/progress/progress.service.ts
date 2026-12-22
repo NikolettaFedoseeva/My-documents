@@ -50,6 +50,12 @@ export class ProgressService {
     let { data, error } = await supabaseAdmin.from('user_progress').select('*').eq('user_id', userId).maybeSingle()
     if (error) throw new Error(error.message)
 
+    // XP лежит и в профиле, и в прогрессе. Если они разошлись, берём большее,
+    // чтобы начисление не стёрло накопленное
+    const profile = await supabaseAdmin.from('users').select('xp').eq('id', userId).maybeSingle()
+    if (profile.error) throw new Error(profile.error.message)
+    const profileXp: number = profile.data?.xp || 0
+
     if (!data) {
       const created = await supabaseAdmin
         .from('user_progress')
@@ -61,7 +67,7 @@ export class ProgressService {
             flashcards_mastered_ids: [],
             quiz_passed_ids: [],
             training_xp: 0,
-            xp: 100,
+            xp: profileXp,
             current_streak: 1,
             last_active_date: today(),
           },
@@ -80,7 +86,7 @@ export class ProgressService {
       quizPassedIds: toList(data.quiz_passed_ids),
       trainingXp: data.training_xp || 0,
       trainingXpDate: data.training_xp_date || null,
-      xp: data.xp || 0,
+      xp: Math.max(data.xp || 0, profileXp),
       currentStreak: data.current_streak || 1,
       lastActiveDate: data.last_active_date,
     }

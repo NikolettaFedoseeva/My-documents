@@ -435,7 +435,7 @@
   - [x] У курса есть автор (`author_id`): менять курс может только он или админ.
   - [x] Импорт с перезаписью сначала записывает новое и только потом удаляет старое.
   - [x] Изменения без ответа сервера не сохраняются в браузере: пользователь видит ошибку.
-  - [ ] Выполнить `projects/Back/supabase-stage1-migration.sql` в Supabase (на стороне владельца).
+  - [x] Выполнить `projects/Back/supabase-stage1-migration.sql` в Supabase (на стороне владельца).
 
 ---
 
@@ -447,4 +447,4 @@
 - [ ] Ручная проверка попап-компонентов (`UiDatePicker`, `UiTimePicker`, `UiMultiDropdown`, `UiCropModal`) во всех 7 темах.
 - [ ] Выполнить `projects/Back/supabase-rls-lockdown.sql` в Supabase SQL Editor (закрывает прямой доступ по публичному ключу).
 - [ ] Перед выкладкой удалить или сменить пароли демо-аккаунтов `admin@lern.ru` / `student@lern.ru`.
-- [ ] Выполнить `projects/Back/supabase-stage1-migration.sql` **до** запуска обновлённого бэкенда.
+- [x] Выполнить `projects/Back/supabase-stage1-migration.sql` **до** запуска обновлённого бэкенда.
