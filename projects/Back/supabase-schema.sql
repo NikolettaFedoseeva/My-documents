@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS public.courses (
   badge TEXT DEFAULT 'PRO',
   icon TEXT DEFAULT '📘',
   "order" INTEGER DEFAULT 0,
+  author_id TEXT REFERENCES public.users(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ DEFAULT now(),
   updated_at TIMESTAMPTZ DEFAULT now()
 );
@@ -67,6 +68,9 @@ CREATE TABLE IF NOT EXISTS public.user_progress (
   completed_chapter_ids JSONB DEFAULT '[]'::jsonb,
   favorited_chapter_ids JSONB DEFAULT '[]'::jsonb,
   flashcards_mastered_ids JSONB DEFAULT '[]'::jsonb,
+  quiz_passed_ids JSONB DEFAULT '[]'::jsonb,
+  training_xp INTEGER DEFAULT 0,
+  training_xp_date TEXT,
   xp INTEGER DEFAULT 100,
   current_streak INTEGER DEFAULT 1,
   last_active_date TEXT DEFAULT to_char(now(), 'YYYY-MM-DD'),

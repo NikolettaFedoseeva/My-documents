@@ -1,4 +1,22 @@
 import { supabaseAdmin } from '../../config/supabase'
+import { JwtPayload } from '../../types'
+import { assertCourseAccess } from './courses.access'
+
+/** Поля, которые разрешено менять через PUT (author_id, id и course_id — нет) */
+const COURSE_FIELDS = ['slug', 'title', 'description', 'badge', 'icon', 'order'] as const
+const CATEGORY_FIELDS = ['title', 'description', 'icon', 'order'] as const
+
+const pick = (source: any, keys: readonly string[]): Record<string, unknown> => {
+  const entries = keys.filter((k) => source?.[k] !== undefined).map((k) => [k, source[k]])
+  if (!entries.length) throw new Error('Это изменение сервер пока не сохраняет.')
+  return Object.fromEntries(entries)
+}
+
+const randomSuffix = (): string => Math.random().toString(36).substring(2, 7)
+
+const check = ({ error }: { error: { message: string } | null }): void => {
+  if (error) throw new Error(error.message)
+}
 
 export class CoursesService {
   static async getAllCourses() {
@@ -12,17 +30,22 @@ export class CoursesService {
   }
 
   static async getCourseByIdOrSlug(idOrSlug: string) {
+    const row = await this.findCourseRow('id', idOrSlug) || await this.findCourseRow('slug', idOrSlug)
+    return row ? this.formatCourse(row) : null
+  }
+
+  /** Значение передаётся параметром eq, а не склеивается в фильтр or(...) */
+  private static async findCourseRow(column: 'id' | 'slug', value: string) {
     const { data, error } = await supabaseAdmin
       .from('courses')
       .select('*, categories(*, docs(*))')
-      .or(`id.eq.${idOrSlug},slug.eq.${idOrSlug}`)
-      .single()
-
-    if (error || !data) return null
-    return this.formatCourse(data)
+      .eq(column, value)
+      .maybeSingle()
+    if (error) throw new Error(error.message)
+    return data
   }
 
-  static async createCourse(dto: any) {
+  static async createCourse(dto: any, authorId: string) {
     const courseId = dto.id || `course-${dto.slug || Date.now()}`
     const { data, error } = await supabaseAdmin
       .from('courses')
@@ -35,6 +58,7 @@ export class CoursesService {
           badge: dto.badge || 'PRO',
           icon: dto.icon || '📘',
           order: dto.order || 0,
+          author_id: authorId,
         },
       ])
       .select()
@@ -47,7 +71,7 @@ export class CoursesService {
   static async updateCourse(id: string, dto: any) {
     const { data, error } = await supabaseAdmin
       .from('courses')
-      .update({ ...dto, updated_at: new Date().toISOString() })
+      .update({ ...pick(dto, COURSE_FIELDS), updated_at: new Date().toISOString() })
       .eq('id', id)
       .select('*, categories(*, docs(*))')
       .single()
@@ -97,7 +121,7 @@ export class CoursesService {
   static async updateCategory(id: string, dto: any) {
     const { data, error } = await supabaseAdmin
       .from('categories')
-      .update({ ...dto, updated_at: new Date().toISOString() })
+      .update({ ...pick(dto, CATEGORY_FIELDS), updated_at: new Date().toISOString() })
       .eq('id', id)
       .select('*, docs(*)')
       .single()
@@ -171,104 +195,101 @@ export class CoursesService {
     return { success: true }
   }
 
-  static async importCourse(courseData: any, overwrite = false) {
-    let slug = courseData.slug || `course-${Date.now()}`
-    let courseId = courseData.id || `course-${slug}`
+  /**
+   * Импорт без потери данных: сначала записываем всё новое и проверяем каждую операцию,
+   * и только после успеха удаляем то, чего нет в файле.
+   */
+  static async importCourse(courseData: any, overwrite: boolean, user: JwtPayload) {
+    if (!courseData.title) throw new Error('В файле курса нет названия.')
 
-    // Проверяем, существует ли уже курс с таким id или slug
-    const existing = (await this.getCourseByIdOrSlug(courseId).catch(() => null))
-      || (await this.getCourseByIdOrSlug(slug).catch(() => null))
+    let slug = String(courseData.slug || `course-${Date.now()}`)
+    let courseId = String(courseData.id || `course-${slug}`)
+    const existing = (await this.findCourseRow('id', courseId)) || (await this.findCourseRow('slug', slug))
+    const isOverwrite = Boolean(existing) && overwrite
 
-    if (existing) {
-      if (overwrite) {
-        courseId = existing.id
-        slug = existing.slug
-        // Очищаем старые категории и статьи курса для чистой перезаписи
-        const { data: oldCats } = await supabaseAdmin.from('categories').select('id').eq('course_id', courseId)
-        if (oldCats && oldCats.length > 0) {
-          const oldCatIds = oldCats.map((c: any) => c.id)
-          await supabaseAdmin.from('docs').delete().in('category_id', oldCatIds)
-          await supabaseAdmin.from('categories').delete().eq('course_id', courseId)
-        }
-        await supabaseAdmin
-          .from('courses')
-          .update({
-            title: courseData.title,
-            description: courseData.description || '',
-            badge: courseData.badge || 'PRO',
-            icon: courseData.icon || '📘',
-            order: courseData.order || 0,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', courseId)
-      } else {
-        // Создаем копию с уникальным slug и id
-        const suffix = Math.random().toString(36).substring(2, 7)
-        slug = `${slug}-copy-${suffix}`
-        courseId = `course-${slug}`
-        await supabaseAdmin.from('courses').insert([
-          {
-            id: courseId,
-            slug,
-            title: `${courseData.title} (Копия)`,
-            description: courseData.description || '',
-            badge: courseData.badge || 'PRO',
-            icon: courseData.icon || '📘',
-            order: (courseData.order || 0) + 1,
-          },
-        ])
-      }
-    } else {
-      await supabaseAdmin.from('courses').insert([
-        {
-          id: courseId,
-          slug,
-          title: courseData.title,
-          description: courseData.description || '',
-          badge: courseData.badge || 'PRO',
-          icon: courseData.icon || '📘',
-          order: courseData.order || 0,
-        },
-      ])
+    const fields = {
+      title: existing && !overwrite ? `${courseData.title} (Копия)` : courseData.title,
+      description: courseData.description || '',
+      badge: courseData.badge || 'PRO',
+      icon: courseData.icon || '📘',
+      order: courseData.order || 0,
     }
 
-    // Сохраняем модули и статьи
-    const modules = courseData.modules || []
+    if (isOverwrite) {
+      await assertCourseAccess(user, existing.id)
+      courseId = existing.id
+    } else {
+      if (existing) {
+        slug = `${slug}-copy-${randomSuffix()}`
+        courseId = `course-${slug}`
+      }
+      check(await supabaseAdmin.from('courses').insert([{ id: courseId, slug, ...fields, author_id: user.userId }]))
+    }
+
+    const oldCategoryIds: string[] = []
+    const oldDocIds: string[] = []
+    for (const category of existing && isOverwrite ? existing.categories || [] : []) {
+      oldCategoryIds.push(category.id)
+      oldDocIds.push(...(category.docs || []).map((d: any) => d.id))
+    }
+
+    try {
+      const { categories, docs } = await this.buildImportRows(courseData.modules || [], courseId, isOverwrite ? oldCategoryIds : [], isOverwrite ? oldDocIds : [])
+
+      if (categories.length) check(await supabaseAdmin.from('categories').upsert(categories))
+      if (docs.length) check(await supabaseAdmin.from('docs').upsert(docs))
+
+      if (isOverwrite) {
+        check(await supabaseAdmin.from('courses').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', courseId))
+        const staleDocs = oldDocIds.filter((id) => !docs.some((d) => d.id === id))
+        const staleCategories = oldCategoryIds.filter((id) => !categories.some((c) => c.id === id))
+        if (staleDocs.length) check(await supabaseAdmin.from('docs').delete().in('id', staleDocs))
+        if (staleCategories.length) check(await supabaseAdmin.from('categories').delete().in('id', staleCategories))
+      }
+    } catch (err) {
+      // Новый курс целиком убираем, чтобы не оставить половину (модули и статьи удалятся каскадом)
+      if (!isOverwrite) await supabaseAdmin.from('courses').delete().eq('id', courseId)
+      throw err
+    }
+
+    return this.getCourseByIdOrSlug(courseId)
+  }
+
+  /** Строки модулей и статей из файла. Старые id сохраняются только внутри того же курса */
+  private static async buildImportRows(modules: any[], courseId: string, ownCategoryIds: string[], ownDocIds: string[]) {
+    const categories: any[] = []
+    const docs: any[] = []
+
     for (let catIdx = 0; catIdx < modules.length; catIdx++) {
       const cat = modules[catIdx]
-      const catId = overwrite && cat.id ? cat.id : `cat-${Date.now()}-${catIdx}-${Math.random().toString(36).substring(2, 5)}`
-      await supabaseAdmin.from('categories').insert([
-        {
-          id: catId,
-          course_id: courseId,
-          title: cat.title || `Модуль ${catIdx + 1}`,
-          description: cat.description || '',
-          icon: cat.icon || '📁',
-          order: catIdx + 1,
-        },
-      ])
+      const catId = ownCategoryIds.includes(cat.id) ? cat.id : `cat-${Date.now()}-${catIdx}-${randomSuffix()}`
+      categories.push({
+        id: catId,
+        course_id: courseId,
+        title: cat.title || `Модуль ${catIdx + 1}`,
+        description: cat.description || '',
+        icon: cat.icon || '📁',
+        order: catIdx + 1,
+      })
 
       const items = cat.items || []
       for (let docIdx = 0; docIdx < items.length; docIdx++) {
         const item = items[docIdx]
-        const docId = overwrite && item.id ? item.id : `doc-${Date.now()}-${catIdx}-${docIdx}-${Math.random().toString(36).substring(2, 5)}`
-        await supabaseAdmin.from('docs').insert([
-          {
-            id: docId,
-            category_id: catId,
-            title: item.title || `Глава ${docIdx + 1}`,
-            description: item.description || '',
-            content: item.sections || item.content || [],
-            tags: item.tags || [],
-            interactive_flashcards: item.flashcard || item.interactive_flashcards || null,
-            quiz_questions: item.quiz || item.quiz_questions || null,
-            order: docIdx + 1,
-          },
-        ])
+        docs.push({
+          id: ownDocIds.includes(item.id) ? item.id : `doc-${Date.now()}-${catIdx}-${docIdx}-${randomSuffix()}`,
+          category_id: catId,
+          title: item.title || `Глава ${docIdx + 1}`,
+          description: item.description || '',
+          content: item.sections || item.content || [],
+          tags: item.tags || [],
+          interactive_flashcards: item.flashcard || item.interactive_flashcards || null,
+          quiz_questions: item.quiz || item.quiz_questions || null,
+          order: docIdx + 1,
+        })
       }
     }
 
-    return this.getCourseByIdOrSlug(courseId)
+    return { categories, docs }
   }
 
   private static formatCourse(course: any) {
@@ -283,6 +304,7 @@ export class CoursesService {
       badge: course.badge || 'PRO',
       icon: course.icon || '📘',
       order: course.order || 0,
+      authorId: course.author_id ?? null,
       modulesCount: formattedCategories.length,
       chaptersCount: totalChapters,
       modules: formattedCategories,

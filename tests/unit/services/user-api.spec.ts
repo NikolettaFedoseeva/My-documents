@@ -57,10 +57,11 @@ describe('UserApiService', () => {
       expect(JSON.parse(init.body)).toEqual({ role: 'author' })
     })
 
-    test('неизвестный пользователь без связи с сервером → ошибка', async () => {
+    test('отказ сервера — ошибка, локальный список не меняется', async () => {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(serverUsers))
       mockNetworkDown()
-      await expect(UserApiService.updateUserRole('нет-такого', 'admin')).rejects.toThrow('не найден')
+      await expect(UserApiService.updateUserRole('u1', 'admin')).rejects.toThrow('Нет связи')
+      expect(localStorage.getItem(STORAGE_KEY)).toBe(JSON.stringify(serverUsers))
     })
   })
 

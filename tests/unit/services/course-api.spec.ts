@@ -38,42 +38,27 @@ describe('CourseApiService (задания)', () => {
   })
 
   describe('submitAssignment', () => {
-    test('отправляет решение на сервер и обновляет кэш', async () => {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([makeAssignment()]))
+    test('отправляет решение на сервер', async () => {
       const fetchMock = mockFetch()
-      fetchMock
-        .mockResolvedValueOnce(makeResponse({ json: { assignment: makeAssignment({ status: 'review' }) } }))
-        .mockResolvedValue(makeResponse({ ok: false, status: 500 })) // getAssignments внутри sync → кэш
+      fetchMock.mockResolvedValue(makeResponse({ json: { assignment: makeAssignment({ status: 'review' }) } }))
       const res = await CourseApiService.submitAssignment('a1', { repoUrl: 'https://github.com/u/r' })
       expect(res.status).toBe('review')
       const [url, init] = fetchMock.mock.calls[0]
       expect(url).toMatch(/\/assignments\/a1\/submit$/)
       expect(JSON.parse(init.body)).toEqual({ repoUrl: 'https://github.com/u/r' })
-      expect(JSON.parse(localStorage.getItem(STORAGE_KEY) as string)[0].status).toBe('review')
     })
 
-    test('офлайн: переводит задание в «на проверке» локально', async () => {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([makeAssignment()]))
+    test('без связи с сервером — ошибка, а не локальное сохранение', async () => {
       mockNetworkDown()
-      const res = await CourseApiService.submitAssignment('a1', { code: 'console.log(1)', notes: 'готово' })
-      expect(res.status).toBe('review')
-      expect(res.submission?.code).toBe('console.log(1)')
-    })
-
-    test('несуществующее задание → ошибка', async () => {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([makeAssignment()]))
-      mockNetworkDown()
-      await expect(CourseApiService.submitAssignment('нет', {})).rejects.toThrow('Задание не найдено')
+      await expect(CourseApiService.submitAssignment('a1', {})).rejects.toThrow('Нет связи')
+      expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
     })
   })
 
   describe('gradeAssignment', () => {
     test('отправляет PATCH с оценкой', async () => {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([makeAssignment({ status: 'review' })]))
       const fetchMock = mockFetch()
-      fetchMock
-        .mockResolvedValueOnce(makeResponse({ json: { assignment: makeAssignment({ status: 'passed', score: 90 }) } }))
-        .mockResolvedValue(makeResponse({ ok: false, status: 500 }))
+      fetchMock.mockResolvedValue(makeResponse({ json: { assignment: makeAssignment({ status: 'passed' }) } }))
       const res = await CourseApiService.gradeAssignment('a1', { status: 'passed', score: 90, comment: 'Отлично' })
       expect(res.status).toBe('passed')
       const [url, init] = fetchMock.mock.calls[0]
@@ -81,13 +66,11 @@ describe('CourseApiService (задания)', () => {
       expect(init.method).toBe('PATCH')
     })
 
-    test('офлайн: сохраняет оценку и отзыв локально', async () => {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([makeAssignment({ status: 'review' })]))
-      mockNetworkDown()
-      const res = await CourseApiService.gradeAssignment('a1', { status: 'rejected', score: 40, comment: 'Доработать' })
-      expect(res.status).toBe('rejected')
-      expect(res.score).toBe(40)
-      expect(res.mentorFeedback?.comment).toBe('Доработать')
+    test('отказ сервера передаётся пользователю', async () => {
+      mockFetch().mockResolvedValue(makeResponse({ ok: false, status: 403, json: { errorMessage: 'Доступ запрещен.' } }))
+      await expect(
+        CourseApiService.gradeAssignment('a1', { status: 'passed', score: 90, comment: '' })
+      ).rejects.toThrow('Доступ запрещен.')
     })
   })
 })

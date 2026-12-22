@@ -37,6 +37,8 @@ export const useDocProgressStore = defineStore('doc-progress', () => {
   const streakDays = ref<number>(1)
   const lastActivityDate = ref<string>(getTodayDateString())
   const isHydrated = ref<boolean>(false)
+  /** Текст последней ошибки сохранения на сервере */
+  const syncError = ref<string | null>(null)
   // #endregion State
 
   // #region Getters
@@ -215,7 +217,18 @@ export const useDocProgressStore = defineStore('doc-progress', () => {
         }
       }
 
-      if (typeof remote.xp === 'number' && remote.xp > totalXp.value) {
+      if (Array.isArray(remote.quizPassedIds)) {
+        for (const docId of remote.quizPassedIds) {
+          const ch = ensureChapter(docId)
+          if (!ch.quizCompleted) {
+            ch.quizCompleted = true
+            hasChanges = true
+          }
+        }
+      }
+
+      // Опыт авторизованного пользователя считает сервер
+      if (typeof remote.xp === 'number' && remote.xp !== totalXp.value) {
         totalXp.value = remote.xp
         hasChanges = true
       }
@@ -225,6 +238,21 @@ export const useDocProgressStore = defineStore('doc-progress', () => {
       }
     } catch {
       // Игнорируем сетевые ошибки при оффлайне
+    }
+  }
+
+  /**
+   * Отправка действия на сервер: берём его значение XP, а отказ показываем пользователю
+   */
+  const pushToServer = async (request: Promise<{ xp: number } | null>): Promise<void> => {
+    try {
+      const result = await request
+      if (result && typeof result.xp === 'number') {
+        totalXp.value = result.xp
+        persist()
+      }
+    } catch (err) {
+      syncError.value = err instanceof Error ? err.message : 'Не удалось сохранить прогресс.'
     }
   }
 
@@ -269,6 +297,7 @@ export const useDocProgressStore = defineStore('doc-progress', () => {
     if (chapter.flashcardMastered && chapter.quizCompleted && chapter.status !== 'completed') {
       chapter.status = 'completed'
       totalXp.value += 50
+      pushToServer(DocProgressApiService.syncToggleChapter(docId, true))
     }
   }
   // #endregion Вспомогательные функции
@@ -296,7 +325,7 @@ export const useDocProgressStore = defineStore('doc-progress', () => {
       if (!chapter.flashcardMastered) {
         chapter.flashcardMastered = true
         totalXp.value += 50
-        DocProgressApiService.syncMasterFlashcard(docId).catch(() => {})
+        pushToServer(DocProgressApiService.syncMasterFlashcard(docId))
       }
     } else {
       chapter.flashcardMastered = false
@@ -318,8 +347,8 @@ export const useDocProgressStore = defineStore('doc-progress', () => {
       if (!chapter.quizCompleted) {
         chapter.quizCompleted = true
         totalXp.value += 100
-        DocProgressApiService.syncBonusXp(100).catch(() => {})
       }
+      pushToServer(DocProgressApiService.syncQuiz(docId, answerId))
     } else {
       chapter.quizCompleted = false
     }
@@ -344,7 +373,7 @@ export const useDocProgressStore = defineStore('doc-progress', () => {
       totalXp.value += 50
     }
 
-    DocProgressApiService.syncToggleChapter(docId).catch(() => {})
+    pushToServer(DocProgressApiService.syncToggleChapter(docId, chapter.status === 'completed'))
     persist()
   }
 
@@ -354,7 +383,7 @@ export const useDocProgressStore = defineStore('doc-progress', () => {
   const addBonusXp = (amount: number): void => {
     hydrate()
     totalXp.value += Math.max(0, amount)
-    DocProgressApiService.syncBonusXp(amount).catch(() => {})
+    pushToServer(DocProgressApiService.syncBonusXp(amount))
     persist()
   }
 
@@ -395,6 +424,7 @@ export const useDocProgressStore = defineStore('doc-progress', () => {
     streakDays,
     lastActivityDate,
     isHydrated,
+    syncError,
     getChapter,
     isCompleted,
     isFlashcardMastered,

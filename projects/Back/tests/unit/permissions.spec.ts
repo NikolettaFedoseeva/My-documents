@@ -233,9 +233,9 @@ describe('начисление XP', () => {
     expect(res.body.xp).toBe(130)
   })
 
-  test('огромное значение ограничено 100 за запрос', async () => {
+  test('огромное значение ограничено 50 за запрос', async () => {
     const res = await addXp(999999)
-    expect(res.body.xp).toBe(200)
+    expect(res.body.xp).toBe(150)
   })
 
   test.each([-50, 0, 'abc', null, NaN, Infinity])('значение %p не меняет XP', async (amount) => {

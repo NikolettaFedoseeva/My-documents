@@ -14,13 +14,13 @@ import type {
 import type { DocRepository } from './doc-repository.interface'
 import { DocLocalRepository } from './doc-local-repository'
 import { DocAdapter } from '../adapters/doc-adapter'
-import { API_BASE_URL, getAuthHeaders } from '@/shared/api'
+import { API_BASE_URL, getAuthHeaders, sendJson } from '@/shared/api'
 
 const COURSES_API_URL = `${API_BASE_URL}/courses`
 
 /**
  * Реализация DocRepository через REST API бэкенда (Node.js + Express + Prisma / SQLite)
- * с автоматическим отказоустойчивым fallback на DocLocalRepository при недоступности сервера.
+ * Чтение при недоступности сервера берёт DocLocalRepository; изменения без ответа сервера — ошибка.
  */
 export class DocHttpRepository implements DocRepository {
   private fallbackRepo: DocLocalRepository = new DocLocalRepository()
@@ -74,71 +74,25 @@ export class DocHttpRepository implements DocRepository {
   }
 
   async createCourse(dto: CreateCourseDto): Promise<CourseCodex> {
-    try {
-      const response = await fetch(`${COURSES_API_URL}`, {
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify(dto),
-      })
-      if (response.ok) {
-        const data = await response.json()
-        return DocAdapter.toCourse(data.course)
-      }
-    } catch (e) {
-      // Fallback
-    }
-    return this.fallbackRepo.createCourse(dto)
+    const data = await sendJson<{ course: CourseDto }>(COURSES_API_URL, 'POST', dto)
+    return DocAdapter.toCourse(data.course)
   }
 
   async updateCourse(id: string, dto: UpdateCourseDto): Promise<CourseCodex> {
-    try {
-      const response = await fetch(`${COURSES_API_URL}/${id}`, {
-        method: 'PUT',
-        headers: this.getHeaders(),
-        body: JSON.stringify(dto),
-      })
-      if (response.ok) {
-        const data = await response.json()
-        return DocAdapter.toCourse(data.course)
-      }
-    } catch (e) {
-      // Fallback
-    }
-    return this.fallbackRepo.updateCourse(id, dto)
+    const data = await sendJson<{ course: CourseDto }>(`${COURSES_API_URL}/${id}`, 'PUT', dto)
+    return DocAdapter.toCourse(data.course)
   }
 
   async deleteCourse(id: string): Promise<void> {
-    try {
-      const response = await fetch(`${COURSES_API_URL}/${id}`, {
-        method: 'DELETE',
-        headers: this.getHeaders(),
-      })
-      if (response.ok) return
-    } catch (e) {
-      // Fallback
-    }
-    return this.fallbackRepo.deleteCourse(id)
+    await sendJson(`${COURSES_API_URL}/${id}`, 'DELETE')
   }
 
   async importCourse(course: CourseCodex, options: { overwrite?: boolean } = {}): Promise<CourseCodex> {
-    try {
-      const response = await fetch(`${COURSES_API_URL}/import`, {
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify({ course, overwrite: options?.overwrite }),
-      })
-      if (response.ok) {
-        const data = await response.json()
-        if (data.course) {
-          // Синхронизируем с локальным хранилищем для мгновенной доступности офлайн
-          await this.fallbackRepo.importCourse(data.course, options)
-          return DocAdapter.toCourse(data.course)
-        }
-      }
-    } catch (e) {
-      // Fallback
-    }
-    return this.fallbackRepo.importCourse(course, options)
+    const data = await sendJson<{ course: CourseDto }>(`${COURSES_API_URL}/import`, 'POST', {
+      course,
+      overwrite: options.overwrite,
+    })
+    return DocAdapter.toCourse(data.course)
   }
   // #endregion Методы работы с курсами
 
@@ -174,97 +128,31 @@ export class DocHttpRepository implements DocRepository {
   }
 
   async createCategory(dto: CreateCategoryDto, courseId?: string): Promise<DocCategory> {
-    try {
-      const response = await fetch(`${COURSES_API_URL}/categories`, {
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify({ ...dto, courseId }),
-      })
-      if (response.ok) {
-        const data = await response.json()
-        return DocAdapter.toCategory(data.category)
-      }
-    } catch (e) {
-      // Fallback
-    }
-    return this.fallbackRepo.createCategory(dto, courseId)
+    const data = await sendJson<{ category: DocCategoryDto }>(`${COURSES_API_URL}/categories`, 'POST', { ...dto, courseId })
+    return DocAdapter.toCategory(data.category)
   }
 
-  async updateCategory(id: string, dto: UpdateCategoryDto, courseId?: string): Promise<DocCategory> {
-    try {
-      const response = await fetch(`${COURSES_API_URL}/categories/${id}`, {
-        method: 'PUT',
-        headers: this.getHeaders(),
-        body: JSON.stringify(dto),
-      })
-      if (response.ok) {
-        const data = await response.json()
-        return DocAdapter.toCategory(data.category)
-      }
-    } catch (e) {
-      // Fallback
-    }
-    return this.fallbackRepo.updateCategory(id, dto, courseId)
+  async updateCategory(id: string, dto: UpdateCategoryDto): Promise<DocCategory> {
+    const data = await sendJson<{ category: DocCategoryDto }>(`${COURSES_API_URL}/categories/${id}`, 'PUT', dto)
+    return DocAdapter.toCategory(data.category)
   }
 
-  async deleteCategory(id: string, courseId?: string): Promise<void> {
-    try {
-      const response = await fetch(`${COURSES_API_URL}/categories/${id}`, {
-        method: 'DELETE',
-        headers: this.getHeaders(),
-      })
-      if (response.ok) return
-    } catch (e) {
-      // Fallback
-    }
-    return this.fallbackRepo.deleteCategory(id, courseId)
+  async deleteCategory(id: string): Promise<void> {
+    await sendJson(`${COURSES_API_URL}/categories/${id}`, 'DELETE')
   }
 
-  async createDoc(dto: CreateDocDto, courseId?: string): Promise<DocItem> {
-    try {
-      const response = await fetch(`${COURSES_API_URL}/docs`, {
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify(dto),
-      })
-      if (response.ok) {
-        const data = await response.json()
-        return DocAdapter.toDoc(data.doc)
-      }
-    } catch (e) {
-      // Fallback
-    }
-    return this.fallbackRepo.createDoc(dto, courseId)
+  async createDoc(dto: CreateDocDto): Promise<DocItem> {
+    const data = await sendJson<{ doc: Parameters<typeof DocAdapter.toDoc>[0] }>(`${COURSES_API_URL}/docs`, 'POST', dto)
+    return DocAdapter.toDoc(data.doc)
   }
 
-  async updateDoc(id: string, dto: UpdateDocDto, courseId?: string): Promise<DocItem> {
-    try {
-      const response = await fetch(`${COURSES_API_URL}/docs/${id}`, {
-        method: 'PUT',
-        headers: this.getHeaders(),
-        body: JSON.stringify(dto),
-      })
-      if (response.ok) {
-        const data = await response.json()
-        return DocAdapter.toDoc(data.doc)
-      }
-    } catch (e) {
-      // Fallback
-    }
-    return this.fallbackRepo.updateDoc(id, dto, courseId)
+  async updateDoc(id: string, dto: UpdateDocDto): Promise<DocItem> {
+    const data = await sendJson<{ doc: Parameters<typeof DocAdapter.toDoc>[0] }>(`${COURSES_API_URL}/docs/${id}`, 'PUT', dto)
+    return DocAdapter.toDoc(data.doc)
   }
 
-  async deleteDoc(id: string, courseId?: string): Promise<void> {
-    try {
-      const response = await fetch(`${COURSES_API_URL}/docs/${id}`, {
-        method: 'DELETE',
-        headers: this.getHeaders(),
-      })
-      if (response.ok) return
-    } catch (e) {
-      // Fallback
-    }
-    return this.fallbackRepo.deleteDoc(id, courseId)
+  async deleteDoc(id: string): Promise<void> {
+    await sendJson(`${COURSES_API_URL}/docs/${id}`, 'DELETE')
   }
 
   async resetToDefaults(): Promise<CourseCodex[]> {

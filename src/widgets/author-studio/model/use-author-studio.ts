@@ -315,7 +315,7 @@ export function useAuthorStudio() {
       await selectCourse(created.id)
     } catch (err) {
       console.error('Ошибка создания курса:', err)
-      alert('Не удалось создать курс')
+      alert(`Не удалось создать курс: ${(err as Error).message}`)
     }
   }
 
@@ -335,7 +335,7 @@ export function useAuthorStudio() {
       showToast(`Курс "${title}" удалён`)
     } catch (err) {
       console.error('Ошибка удаления курса:', err)
-      alert('Не удалось удалить курс')
+      alert(`Не удалось удалить курс: ${(err as Error).message}`)
     }
   }
   // #endregion Управление курсами
@@ -393,7 +393,7 @@ export function useAuthorStudio() {
       return true
     } catch (err) {
       console.error('Ошибка сохранения главы:', err)
-      alert('Не удалось сохранить главу')
+      alert(`Не удалось сохранить главу: ${(err as Error).message}`)
       return false
     } finally {
       isSaving.value = false
@@ -413,7 +413,7 @@ export function useAuthorStudio() {
       showToast(`Глава удалена`)
     } catch (err) {
       console.error('Ошибка удаления главы:', err)
-      alert('Не удалось удалить главу')
+      alert(`Не удалось удалить главу: ${(err as Error).message}`)
     }
   }
   // #endregion Сохранение и удаление глав
@@ -451,7 +451,7 @@ export function useAuthorStudio() {
       showToast(`Модуль «${created.title}» создан!`)
     } catch (err) {
       console.error('Ошибка создания модуля:', err)
-      alert('Не удалось создать модуль')
+      alert(`Не удалось создать модуль: ${(err as Error).message}`)
     }
   }
 
@@ -472,7 +472,7 @@ export function useAuthorStudio() {
       showToast(`Модуль удален`)
     } catch (err) {
       console.error('Ошибка удаления модуля:', err)
-      alert('Не удалось удалить модуль')
+      alert(`Не удалось удалить модуль: ${(err as Error).message}`)
     }
   }
   // #endregion Управление категориями

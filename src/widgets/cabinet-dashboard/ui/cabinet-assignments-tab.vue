@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { AssignmentItem, CourseApiService } from '@/entities/course'
-import { useDocProgressStore } from '@/entities/doc'
 
 // #region defineProps
 interface Props {
@@ -18,7 +17,6 @@ const emit = defineEmits<{
 // #endregion defineEmits
 
 // #region Store
-const progressStore = useDocProgressStore()
 // #endregion Store
 
 // #region refs
@@ -106,6 +104,7 @@ const handleAssignmentSubmit = async () => {
     closeSubmitModal()
   } catch (err) {
     console.error('Ошибка отправки задания:', err)
+    alert(`Не удалось отправить решение: ${(err as Error).message}`)
   } finally {
     isSubmitting.value = false
   }
@@ -140,14 +139,11 @@ const handleGradeSubmit = async () => {
       localAssignments.value[index] = updated
     }
 
-    if (gradeStatus.value === 'passed' && selectedAssignment.value.xpReward) {
-      progressStore.addBonusXp(selectedAssignment.value.xpReward)
-    }
-
     emit('update:assignments', [...localAssignments.value])
     closeGradeModal()
   } catch (err) {
     console.error('Ошибка оценивания задания:', err)
+    alert(`Не удалось оценить работу: ${(err as Error).message}`)
   } finally {
     isGrading.value = false
   }

@@ -138,6 +138,7 @@ export function useAdminDashboard() {
       showNotification(`Роль пользователя ${updated.name} успешно изменена на «${newRole}»`)
     } catch (err) {
       console.error('Ошибка изменения роли:', err)
+      showNotification(`Ошибка изменения роли: ${(err as Error).message}`)
     }
   }
 
@@ -155,6 +156,7 @@ export function useAdminDashboard() {
       )
     } catch (err) {
       console.error('Ошибка блокировки пользователя:', err)
+      showNotification(`Ошибка блокировки пользователя: ${(err as Error).message}`)
     }
   }
 
@@ -176,6 +178,7 @@ export function useAdminDashboard() {
       )
     } catch (err) {
       console.error('Ошибка модерации курса:', err)
+      showNotification(`Ошибка модерации курса: ${(err as Error).message}`)
     }
   }
 
@@ -188,6 +191,7 @@ export function useAdminDashboard() {
       showNotification(`Курс «${course.title}» успешно удален`)
     } catch (err) {
       console.error('Ошибка удаления курса:', err)
+      showNotification(`Ошибка удаления курса: ${(err as Error).message}`)
     }
   }
 

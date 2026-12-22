@@ -49,12 +49,11 @@ describe('DocHttpRepository', () => {
       expect(fetchMock.mock.calls[0][1].method).toBe('POST')
     })
 
-    test('офлайн: создаёт курс локально', async () => {
+    test('без связи с сервером — ошибка, курс не появляется в браузере', async () => {
       mockNetworkDown()
-      const course = await new DocHttpRepository().createCourse(dto)
-      expect(course.title).toBe('Новый курс')
+      await expect(new DocHttpRepository().createCourse(dto)).rejects.toThrow('Нет связи')
       const all = await new DocHttpRepository().getCourses()
-      expect(all.some((c) => c.title === 'Новый курс')).toBe(true)
+      expect(all.some((c) => c.title === 'Новый курс')).toBe(false)
     })
   })
 

@@ -10,9 +10,10 @@ describe('DocProgressApiService', () => {
     test('ни один метод не делает запросов к серверу', async () => {
       const fetchMock = mockFetch()
       expect(await DocProgressApiService.fetchMyProgress()).toBeNull()
-      expect(await DocProgressApiService.syncToggleChapter('c1')).toBe(false)
-      expect(await DocProgressApiService.syncBonusXp(50)).toBe(false)
-      expect(await DocProgressApiService.syncMasterFlashcard('f1')).toBe(false)
+      expect(await DocProgressApiService.syncToggleChapter('c1', true)).toBeNull()
+      expect(await DocProgressApiService.syncBonusXp(50)).toBeNull()
+      expect(await DocProgressApiService.syncMasterFlashcard('f1')).toBeNull()
+      expect(await DocProgressApiService.syncQuiz('c1', 'a')).toBeNull()
       expect(fetchMock).not.toHaveBeenCalled()
     })
   })
@@ -37,32 +38,34 @@ describe('DocProgressApiService', () => {
       expect(await DocProgressApiService.fetchMyProgress()).toBeNull()
     })
 
-    test('syncToggleChapter отправляет chapterId', async () => {
+    test('syncToggleChapter отправляет главу и желаемое состояние', async () => {
       const fetchMock = mockFetch()
-      fetchMock.mockResolvedValue(makeResponse())
-      expect(await DocProgressApiService.syncToggleChapter('c7')).toBe(true)
+      fetchMock.mockResolvedValue(makeResponse({ json: { xp: 150 } }))
+      expect(await DocProgressApiService.syncToggleChapter('c7', true)).toEqual({ xp: 150 })
       const [url, init] = fetchMock.mock.calls[0]
       expect(url).toMatch(/\/progress\/toggle-chapter$/)
-      expect(JSON.parse(init.body)).toEqual({ chapterId: 'c7' })
+      expect(JSON.parse(init.body)).toEqual({ chapterId: 'c7', completed: true })
     })
 
     test('syncBonusXp не отправляет нулевые и отрицательные значения', async () => {
       const fetchMock = mockFetch()
-      expect(await DocProgressApiService.syncBonusXp(0)).toBe(false)
-      expect(await DocProgressApiService.syncBonusXp(-10)).toBe(false)
+      expect(await DocProgressApiService.syncBonusXp(0)).toBeNull()
+      expect(await DocProgressApiService.syncBonusXp(-10)).toBeNull()
       expect(fetchMock).not.toHaveBeenCalled()
     })
 
-    test('syncBonusXp отправляет положительное значение', async () => {
+    test('syncQuiz отправляет ответ на проверку серверу', async () => {
       const fetchMock = mockFetch()
-      fetchMock.mockResolvedValue(makeResponse())
-      expect(await DocProgressApiService.syncBonusXp(25)).toBe(true)
-      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ amount: 25 })
+      fetchMock.mockResolvedValue(makeResponse({ json: { xp: 200 } }))
+      await DocProgressApiService.syncQuiz('c1', 'b')
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ docId: 'c1', answerId: 'b' })
     })
 
-    test('syncMasterFlashcard при сбое сети возвращает false', async () => {
+    test('отказ сервера и сбой сети — исключение', async () => {
+      mockFetch().mockResolvedValue(makeResponse({ ok: false, status: 400, json: { errorMessage: 'Глава не найдена.' } }))
+      await expect(DocProgressApiService.syncMasterFlashcard('f1')).rejects.toThrow('Глава не найдена.')
       mockNetworkDown()
-      expect(await DocProgressApiService.syncMasterFlashcard('f1')).toBe(false)
+      await expect(DocProgressApiService.syncMasterFlashcard('f1')).rejects.toThrow('Нет связи')
     })
   })
 })

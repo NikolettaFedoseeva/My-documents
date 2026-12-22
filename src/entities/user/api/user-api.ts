@@ -104,7 +104,7 @@ const INITIAL_USERS: User[] = [
   },
 ]
 
-import { API_BASE_URL, getAuthHeaders } from '@/shared/api'
+import { API_BASE_URL, getAuthHeaders, sendJson } from '@/shared/api'
 
 const USERS_API_URL = `${API_BASE_URL}/users`
 
@@ -181,35 +181,8 @@ export class UserApiService {
    * Обновление роли пользователя
    */
   static async updateUserRole(userId: string, newRole: import('../types').UserRole): Promise<User> {
-    try {
-      const response = await fetch(`${USERS_API_URL}/${userId}/role`, {
-        method: 'PATCH',
-        headers: this.getHeaders(),
-        body: JSON.stringify({ role: newRole }),
-      })
-      if (response.ok) {
-        const data = await response.json()
-        if (data.user) {
-          // Обновляем локальный кэш
-          const users = await this.getAllUsers()
-          const target = users.find((u) => u.id === userId)
-          if (target) target.role = newRole
-          localStorage.setItem(STORAGE_KEY_ADMIN_USERS, JSON.stringify(users))
-          return data.user
-        }
-      }
-    } catch (e) {
-      // Fallback
-    }
-
-    const users = await this.getAllUsers()
-    const target = users.find((u) => u.id === userId)
-    if (!target) {
-      throw new Error(`Пользователь с id ${userId} не найден`)
-    }
-    target.role = newRole
-    localStorage.setItem(STORAGE_KEY_ADMIN_USERS, JSON.stringify(users))
-    return target
+    const data = await sendJson<{ user: User }>(`${USERS_API_URL}/${userId}/role`, 'PATCH', { role: newRole })
+    return data.user
   }
 
   /**
@@ -218,32 +191,13 @@ export class UserApiService {
   static async toggleUserBan(userId: string): Promise<User> {
     const users = await this.getAllUsers()
     const target = users.find((u) => u.id === userId)
-    const newBanState = !target?.isBanned
-
-    try {
-      const response = await fetch(`${USERS_API_URL}/${userId}/ban`, {
-        method: 'PATCH',
-        headers: this.getHeaders(),
-        body: JSON.stringify({ isBanned: newBanState }),
-      })
-      if (response.ok) {
-        const data = await response.json()
-        if (data.user) {
-          if (target) target.isBanned = newBanState
-          localStorage.setItem(STORAGE_KEY_ADMIN_USERS, JSON.stringify(users))
-          return data.user
-        }
-      }
-    } catch (e) {
-      // Fallback
-    }
-
     if (!target) {
       throw new Error(`Пользователь с id ${userId} не найден`)
     }
-    target.isBanned = newBanState
-    localStorage.setItem(STORAGE_KEY_ADMIN_USERS, JSON.stringify(users))
-    return target
+
+    const isBanned = !target.isBanned
+    await sendJson(`${USERS_API_URL}/${userId}/ban`, 'PATCH', { isBanned })
+    return { ...target, isBanned }
   }
 
   /**

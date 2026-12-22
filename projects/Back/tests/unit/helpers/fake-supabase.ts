@@ -8,7 +8,7 @@ type Row = Record<string, any>
 type DbError = { message: string; code?: string } | null
 type Result = { data: any; error: DbError }
 
-type Operation = 'select' | 'insert' | 'update' | 'delete'
+type Operation = 'select' | 'insert' | 'update' | 'delete' | 'upsert'
 
 export interface FakeDb {
   tables: Record<string, Row[]>
@@ -16,6 +16,8 @@ export interface FakeDb {
   orFilters: string[]
   /** Если задано — любая операция вернёт эту ошибку БД */
   failWith: DbError
+  /** Ошибка только для записи в указанную таблицу (upsert) */
+  failUpsertOn: string | null
   from(table: string): QueryBuilder
   reset(): void
   seed(table: string, rows: Row[]): void
@@ -34,7 +36,8 @@ class QueryBuilder implements PromiseLike<Result> {
   select(columns?: string): this {
     // select после insert/update означает «вернуть изменённые строки», операцию не меняем.
     // Список колонок учитываем, как настоящий PostgREST: лишние поля (например, password_hash) не вернутся.
-    if (columns && columns.trim() !== '*') {
+    // «*, categories(...)» — все колонки строки вместе с вложенными связями
+    if (columns && !columns.trim().startsWith('*')) {
       this.columns = columns.split(',').map((c) => c.trim())
     }
     return this
@@ -52,6 +55,12 @@ class QueryBuilder implements PromiseLike<Result> {
     return this
   }
 
+  upsert(rows: Row | Row[]): this {
+    this.operation = 'upsert'
+    this.payload = rows
+    return this
+  }
+
   delete(): this {
     this.operation = 'delete'
     return this
@@ -59,6 +68,11 @@ class QueryBuilder implements PromiseLike<Result> {
 
   eq(column: string, value: unknown): this {
     this.filters.push((row) => row[column] === value)
+    return this
+  }
+
+  in(column: string, values: unknown[]): this {
+    this.filters.push((row) => values.includes(row[column]))
     return this
   }
 
@@ -118,6 +132,17 @@ class QueryBuilder implements PromiseLike<Result> {
         }
         break
       }
+      case 'upsert': {
+        if (this.db.failUpsertOn === this.table) {
+          return { data: null, error: { message: 'write failed' } }
+        }
+        for (const item of Array.isArray(this.payload) ? this.payload : [this.payload as Row]) {
+          const found = rows.find((r) => r.id === item.id)
+          if (found) Object.assign(found, item)
+          else rows.push({ ...item })
+        }
+        break
+      }
       case 'update':
         result = rows.filter(matches)
         result.forEach((r) => Object.assign(r, this.payload))
@@ -153,6 +178,7 @@ export const createFakeSupabase = (): FakeDb => {
     tables: {},
     orFilters: [],
     failWith: null,
+    failUpsertOn: null,
     from(table: string) {
       return new QueryBuilder(db, table)
     },
@@ -160,6 +186,7 @@ export const createFakeSupabase = (): FakeDb => {
       db.tables = {}
       db.orFilters = []
       db.failWith = null
+      db.failUpsertOn = null
     },
     seed(table: string, rows: Row[]) {
       db.tables[table] = rows.map((r) => ({ ...r }))

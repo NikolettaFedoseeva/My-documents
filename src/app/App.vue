@@ -1,10 +1,25 @@
 <script setup lang="ts">
+import { watch } from 'vue'
+import { useDocProgressStore } from '@/entities/doc'
+import { useNotificationStore } from '@/entities/notification'
 import { AppHeader } from '@/widgets/app-header'
 import { CommandPaletteModal } from '@/features/command-palette'
 import { ToastContainer } from '@/features/notification-center'
 import { CodePlaygroundModal, useCodePlayground } from '@/features/code-playground'
 
 const playground = useCodePlayground()
+const progressStore = useDocProgressStore()
+const notificationStore = useNotificationStore()
+
+// Прогресс сохраняется в фоне: о неудаче сообщаем всплывающим уведомлением
+watch(
+  () => progressStore.syncError,
+  (message) => {
+    if (!message) return
+    notificationStore.addToast({ title: 'Прогресс не сохранён', message, type: 'error' })
+    progressStore.syncError = null
+  }
+)
 </script>
 
 <template>

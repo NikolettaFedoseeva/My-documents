@@ -12,7 +12,8 @@ jest.mock('@/entities/doc/api/doc-progress-api', () => ({
     }),
     syncToggleChapter: jest.fn().mockResolvedValue({ success: true }),
     syncBonusXp: jest.fn().mockResolvedValue({ success: true }),
-    syncMasterFlashcard: jest.fn().mockResolvedValue({ success: true }),
+    syncMasterFlashcard: jest.fn().mockResolvedValue(null),
+    syncQuiz: jest.fn().mockResolvedValue(null),
   },
 }))
 
@@ -79,5 +80,16 @@ describe('Doc Progress Store', () => {
     expect(store.isQuizPassed(docId)).toBe(true)
     expect(store.getQuizAnswer(docId)).toBe(optionId)
     expect(store.completedQuizzesCount).toBe(1)
+  })
+
+  test('отказ сервера виден пользователю через syncError', async () => {
+    const { DocProgressApiService } = jest.requireMock('@/entities/doc/api/doc-progress-api')
+    DocProgressApiService.syncBonusXp.mockRejectedValueOnce(new Error('Нет связи с сервером.'))
+    const store = useDocProgressStore()
+
+    store.addBonusXp(10)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(store.syncError).toBe('Нет связи с сервером.')
   })
 })

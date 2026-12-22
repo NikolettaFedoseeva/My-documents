@@ -1,4 +1,4 @@
-import { supabaseAdmin } from '../../config/supabase'
+import { ProgressService } from '../progress/progress.service'
 
 export interface AssignmentRecord {
   id: string
@@ -113,6 +113,8 @@ const DEFAULT_ASSIGNMENTS: AssignmentRecord[] = [
 
 // Кэш заданий в памяти сервиса с синхронизацией
 const assignmentsMemory: Map<string, AssignmentRecord[]> = new Map()
+/** За какие задания XP уже выдан (переедет в БД вместе с заданиями) */
+const rewarded = new Set<string>()
 
 export class AssignmentsService {
   static async getUserAssignments(userId: string): Promise<AssignmentRecord[]> {
@@ -165,6 +167,9 @@ export class AssignmentsService {
       throw new Error('Задание не найдено')
     }
 
+    // Награда выдаётся один раз: повторная оценка принятой работы XP не добавляет
+    const isFirstPass = payload.status === 'passed' && !rewarded.has(`${userId}:${assignmentId}`)
+
     target.status = payload.status
     target.score = payload.score
     target.mentorFeedback = {
@@ -173,18 +178,9 @@ export class AssignmentsService {
       reviewedAt: 'Только что',
     }
 
-    // Если задание принято — начисляем пользователю бонусный XP в базу данных Supabase
-    if (payload.status === 'passed' && target.xpReward > 0) {
-      try {
-        const { data: user } = await supabaseAdmin.from('users').select('xp, level').eq('id', userId).single()
-        if (user) {
-          const newXp = (user.xp || 0) + target.xpReward
-          const newLevel = Math.max(1, Math.floor(newXp / 500) + 1)
-          await supabaseAdmin.from('users').update({ xp: newXp, level: newLevel }).eq('id', userId)
-        }
-      } catch (err) {
-        console.warn('[AssignmentsService] Ошибка начисления XP в Supabase:', err)
-      }
+    if (isFirstPass && target.xpReward > 0) {
+      await ProgressService.awardXp(userId, target.xpReward)
+      rewarded.add(`${userId}:${assignmentId}`)
     }
 
     return target

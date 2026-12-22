@@ -1,13 +1,19 @@
-import { API_BASE_URL, getAuthHeaders } from '@/shared/api'
+import { API_BASE_URL, getAuthHeaders, sendJson } from '@/shared/api'
 
 export interface RemoteUserProgressDto {
   userId: string
   completedChapterIds: string[]
   favoritedChapterIds: string[]
   flashcardsMasteredIds: string[]
+  quizPassedIds?: string[]
   xp: number
   currentStreak: number
   lastActiveDate: string
+}
+
+/** Ответ сервера на действие с начислением опыта */
+export interface RemoteXpDto {
+  xp: number
 }
 
 const PROGRESS_API_URL = `${API_BASE_URL}/progress`
@@ -44,57 +50,28 @@ export class DocProgressApiService {
     return null
   }
 
-  /**
-   * Переключение статуса прохождения главы на бэкенде
-   */
-  static async syncToggleChapter(chapterId: string): Promise<boolean> {
-    if (!this.hasAuth()) return false
-
-    try {
-      const response = await fetch(`${PROGRESS_API_URL}/toggle-chapter`, {
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify({ chapterId }),
-      })
-      return response.ok
-    } catch {
-      return false
-    }
+  /** Отметка главы. Без авторизации (гость) — null: прогресс остаётся в браузере */
+  static async syncToggleChapter(chapterId: string, completed: boolean): Promise<RemoteXpDto | null> {
+    return this.send('/toggle-chapter', { chapterId, completed })
   }
 
-  /**
-   * Начисление бонусного опыта на бэкенде (комбо и тренажеры)
-   */
-  static async syncBonusXp(amount: number): Promise<boolean> {
-    if (!this.hasAuth() || amount <= 0) return false
-
-    try {
-      const response = await fetch(`${PROGRESS_API_URL}/xp`, {
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify({ amount }),
-      })
-      return response.ok
-    } catch {
-      return false
-    }
+  /** Бонусный опыт тренажёра (сервер ограничивает его по лимитам) */
+  static async syncBonusXp(amount: number): Promise<RemoteXpDto | null> {
+    return amount > 0 ? this.send('/xp', { amount }) : null
   }
 
-  /**
-   * Фиксация освоенной 3D-флешкарты в облаке
-   */
-  static async syncMasterFlashcard(flashcardId: string): Promise<boolean> {
-    if (!this.hasAuth()) return false
+  /** Освоенная 3D-флешкарта */
+  static async syncMasterFlashcard(flashcardId: string): Promise<RemoteXpDto | null> {
+    return this.send('/master-flashcard', { flashcardId })
+  }
 
-    try {
-      const response = await fetch(`${PROGRESS_API_URL}/master-flashcard`, {
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify({ flashcardId }),
-      })
-      return response.ok
-    } catch {
-      return false
-    }
+  /** Ответ на экспресс-тест: правильность и награду определяет сервер */
+  static async syncQuiz(docId: string, answerId: string): Promise<RemoteXpDto | null> {
+    return this.send('/quiz', { docId, answerId })
+  }
+
+  private static async send(path: string, body: object): Promise<RemoteXpDto | null> {
+    if (!this.hasAuth()) return null
+    return sendJson<RemoteXpDto>(`${PROGRESS_API_URL}${path}`, 'POST', body)
   }
 }

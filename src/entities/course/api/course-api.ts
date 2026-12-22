@@ -114,7 +114,7 @@ const MOCK_STATS: UserCabinetStats = {
   averageScore: 96,
 }
 
-import { API_BASE_URL, getAuthHeaders } from '@/shared/api'
+import { API_BASE_URL, getAuthHeaders, sendJson } from '@/shared/api'
 
 const STORAGE_KEY_ASSIGNMENTS = 'lern_user_assignments_v1'
 
@@ -259,39 +259,8 @@ export class CourseApiService {
     id: string,
     payload: { repoUrl?: string; code?: string; notes?: string }
   ): Promise<AssignmentItem> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/assignments/${id}/submit`, {
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify(payload),
-      })
-      if (response.ok) {
-        const data = await response.json()
-        if (data.assignment) {
-          await this.syncLocalAssignment(data.assignment)
-          return data.assignment
-        }
-      }
-    } catch (e) {
-      // Fallback
-    }
-
-    const items = await this.getAssignments()
-    const target = items.find((a) => a.id === id)
-    if (!target) throw new Error('Задание не найдено')
-
-    const now = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
-    target.status = 'review'
-    target.submittedAt = `Сегодня, ${now}`
-    target.submission = {
-      repoUrl: payload.repoUrl,
-      code: payload.code,
-      notes: payload.notes,
-      submittedAt: target.submittedAt,
-    }
-
-    localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(items))
-    return target
+    const data = await sendJson<{ assignment: AssignmentItem }>(`${API_BASE_URL}/assignments/${id}/submit`, 'POST', payload)
+    return data.assignment
   }
 
   /**
@@ -301,50 +270,8 @@ export class CourseApiService {
     id: string,
     payload: { status: 'passed' | 'rejected'; score: number; comment: string; reviewerName?: string }
   ): Promise<AssignmentItem> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/assignments/${id}/grade`, {
-        method: 'PATCH',
-        headers: this.getHeaders(),
-        body: JSON.stringify(payload),
-      })
-      if (response.ok) {
-        const data = await response.json()
-        if (data.assignment) {
-          await this.syncLocalAssignment(data.assignment)
-          return data.assignment
-        }
-      }
-    } catch (e) {
-      // Fallback
-    }
-
-    const items = await this.getAssignments()
-    const target = items.find((a) => a.id === id)
-    if (!target) throw new Error('Задание не найдено')
-
-    target.status = payload.status
-    target.score = payload.score
-    target.mentorFeedback = {
-      reviewerName: payload.reviewerName || 'Елена (Преподаватель)',
-      comment: payload.comment,
-      reviewedAt: 'Только что',
-    }
-
-    localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(items))
-    return target
-  }
-
-  private static async syncLocalAssignment(updated: AssignmentItem): Promise<void> {
-    try {
-      const items = await this.getAssignments()
-      const index = items.findIndex((a) => a.id === updated.id)
-      if (index !== -1) {
-        items[index] = updated
-        localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(items))
-      }
-    } catch (e) {
-      // Ignored
-    }
+    const data = await sendJson<{ assignment: AssignmentItem }>(`${API_BASE_URL}/assignments/${id}/grade`, 'PATCH', payload)
+    return data.assignment
   }
 
   /**
