@@ -195,7 +195,7 @@ const emit = defineEmits<{
 
         <div class="sections-list">
           <div
-            v-for="(sec, idx) in props.draft.sections"
+            v-for="(sec, idx) in (props.draft.sections as any[])"
             :key="sec.id"
             class="section-card"
           >
@@ -381,7 +381,7 @@ const emit = defineEmits<{
 
             <div class="options-list">
               <div
-                v-for="(opt, idx) in props.draft.quiz?.options"
+                v-for="(opt, idx) in (props.draft.quiz?.options as any[])"
                 :key="opt.id"
                 class="option-row"
                 :class="{ 'option-row--correct': props.draft.quiz.correctId === opt.id }"

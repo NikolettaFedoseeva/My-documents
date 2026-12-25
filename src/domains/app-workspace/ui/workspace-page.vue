@@ -37,7 +37,6 @@ const topics = ref([
 // Sample Active Recall Flashcard
 const activeQuestion: QuestionData = {
   id: 'q-201',
-  title: 'Composition API: watch & watchEffect',
   category: 'Frontend',
   section: 'Vue 3 & Reactivity',
   difficulty: 'medium',

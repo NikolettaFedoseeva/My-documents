@@ -117,7 +117,6 @@ const tableData = [
 // #region Active Recall & Quiz Demo
 const demoQuestion: QuestionData = {
   id: "q-101",
-  title: "Механизмы реактивности Vue 3",
   category: "Frontend",
   section: "Vue 3 & Reactivity",
   difficulty: "medium",

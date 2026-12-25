@@ -22,11 +22,17 @@ const check = ({ error }: { error: { message: string } | null }): void => {
   if (error) throw new Error(error.message)
 }
 
+/** Сколько читателей назвали статью полезной и бесполезной */
+export const countRatings = (rows: { is_useful: boolean }[] = []) => ({
+  usefulCount: rows.filter((row) => row.is_useful).length,
+  notUsefulCount: rows.filter((row) => !row.is_useful).length,
+})
+
 export class CoursesService {
   static async getAllCourses(user?: JwtPayload) {
     const { data, error } = await supabaseAdmin
       .from('courses')
-      .select('*, categories(*, docs(*))')
+      .select('*, categories(*, docs(*, doc_ratings(is_useful)))')
       .order('order', { ascending: true })
 
     if (error) throw new Error(error.message)
@@ -42,7 +48,7 @@ export class CoursesService {
   private static async findCourseRow(column: 'id' | 'slug', value: string) {
     const { data, error } = await supabaseAdmin
       .from('courses')
-      .select('*, categories(*, docs(*))')
+      .select('*, categories(*, docs(*, doc_ratings(is_useful)))')
       .eq(column, value)
       .maybeSingle()
     if (error) throw new Error(error.message)
@@ -77,7 +83,7 @@ export class CoursesService {
       .from('courses')
       .update({ ...pick({ ...dto, is_published: dto.isPublished }, COURSE_FIELDS), updated_at: new Date().toISOString() })
       .eq('id', id)
-      .select('*, categories(*, docs(*))')
+      .select('*, categories(*, docs(*, doc_ratings(is_useful)))')
       .single()
 
     if (error) throw new Error(error.message)
@@ -95,7 +101,7 @@ export class CoursesService {
     if (courses.error) throw new Error(courses.error.message)
     const hidden = new Set((courses.data || []).filter((c) => !canSee(c, user)).map((c) => c.id))
 
-    let query = supabaseAdmin.from('categories').select('*, docs(*)').order('order', { ascending: true })
+    let query = supabaseAdmin.from('categories').select('*, docs(*, doc_ratings(is_useful))').order('order', { ascending: true })
     if (courseId) {
       query = query.eq('course_id', courseId)
     }
@@ -131,7 +137,7 @@ export class CoursesService {
       .from('categories')
       .update({ ...pick(dto, CATEGORY_FIELDS), updated_at: new Date().toISOString() })
       .eq('id', id)
-      .select('*, docs(*)')
+      .select('*, docs(*, doc_ratings(is_useful))')
       .single()
 
     if (error) throw new Error(error.message)
@@ -145,7 +151,7 @@ export class CoursesService {
   }
 
   static async getDocById(id: string, user?: JwtPayload) {
-    const { data, error } = await supabaseAdmin.from('docs').select('*').eq('id', id).single()
+    const { data, error } = await supabaseAdmin.from('docs').select('*, doc_ratings(is_useful)').eq('id', id).single()
     if (error || !data) return null
     if (!(await this.isDocVisible(data.category_id, user))) return null
     return this.formatDocItem(data)
@@ -371,8 +377,7 @@ export class CoursesService {
       readTimeMinutes: 5,
       updatedAt: doc.updated_at ? doc.updated_at.split('T')[0] : '2026-10-08',
       tags: Array.isArray(doc.tags) ? doc.tags : [],
-      usefulCount: 0,
-      notUsefulCount: 0,
+      ...countRatings(doc.doc_ratings),
       flashcard,
       quiz,
       sections,

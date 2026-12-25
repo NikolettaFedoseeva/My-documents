@@ -103,7 +103,7 @@
 
 ### 11. 🧪 Сквозное Unit-Тестирование (Jest)
 - Инфраструктура тестов на базе **Jest**, `ts-jest` и `jest-environment-jsdom`.
-- Написаны и проходят со 100% успехом **22 теста** в `tests/unit/`:
+- Тесты лежат в `tests/unit/` (фронтенд) и `projects/Back/tests/unit/` (бэкенд). Среди них:
   - `tests/unit/adapters/course-transfer.spec.ts` — парсинг, валидация и коллизии курсов.
   - `tests/unit/services/code-runner.spec.ts` — стриппер TypeScript и исполнение кода.
   - `tests/unit/stores/notification-store.spec.ts` — стор уведомлений и тостов.
@@ -203,10 +203,11 @@ npm run serve
 # Приложение доступно на http://localhost:1000
 ```
 
-### 4. Запуск Unit-тестов
+### 4. Тесты и проверка типов
 ```bash
-npm run test:unit
-# Запуск 22 сквозных тестов Jest
+npm run test:unit      # тесты фронтенда (Jest)
+npm run type-check     # vue-tsc
+cd projects/Back && npm test   # тесты бэкенда
 ```
 
 ### 5. Production-сборка
@@ -214,6 +215,14 @@ npm run test:unit
 npm run build
 # Сборка в папку dist/learning_platform_1.0.0
 ```
+
+### 6. Микрофронты
+`lern_landing`, `lern_auth`, `lern_cabinet`, `lern_admin` собираются из страниц хоста (`config.remote-apps.js`) и выкладываются отдельно. Если микрофронт недоступен, хост показывает свою копию страницы.
+```bash
+npm run serve:remote -- all          # все сразу, порты 2061–2064
+npm run build:remote -- lern_auth    # один, в dist/remotes/lern_auth
+```
+Адреса для хоста задаются в `public/appWebSettings.json`. Выложенный микрофронт нужно пересобирать после изменений его страницы, иначе хост покажет прежнюю версию.
 
 ---
 

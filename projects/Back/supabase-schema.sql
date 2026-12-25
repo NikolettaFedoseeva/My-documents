@@ -266,3 +266,15 @@ CREATE INDEX IF NOT EXISTS xp_events_user_idx ON public.xp_events (user_id, crea
 
 -- RLS без политик: доступ только через бэкенд
 ALTER TABLE public.xp_events ENABLE ROW LEVEL SECURITY;
+
+-- Оценки статей (этап 5)
+CREATE TABLE IF NOT EXISTS public.doc_ratings (
+  user_id TEXT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  doc_id TEXT NOT NULL REFERENCES public.docs(id) ON DELETE CASCADE,
+  is_useful BOOLEAN NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, doc_id)
+);
+
+-- RLS без политик: доступ только через бэкенд
+ALTER TABLE public.doc_ratings ENABLE ROW LEVEL SECURITY;

@@ -25,7 +25,7 @@ const {
   publishedCoursesCount,
   totalChaptersCount,
   completedChaptersCount,
-  masteredFlashcards,
+  totalMasteredFlashcards: masteredFlashcards,
   changeUserRole,
   toggleUserBan,
   toggleCoursePublish,

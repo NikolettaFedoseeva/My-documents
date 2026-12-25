@@ -347,6 +347,7 @@ const onToggleComplete = (): void => {
       <!-- Оценка полезности -->
       <footer class="codex-sheet__footer">
         <RateDocWidget
+          :key="props.doc.id"
           :doc-id="props.doc.id"
           :useful-count="props.doc.usefulCount"
           :not-useful-count="props.doc.notUsefulCount"

@@ -12,12 +12,18 @@ import type {
 } from '../types'
 import type { DocRepository } from './doc-repository.interface'
 import { DocHttpRepository } from './doc-http-repository'
+import { API_BASE_URL, sendJson } from '@/shared/api'
 
 // Экземпляр репозитория базы знаний:
 // Использует реальный REST API бэкенд на порту 5001 с автоматическим fallback на LocalStorage при оффлайне.
 const repository: DocRepository = new DocHttpRepository()
 
 export class DocApiService {
+  /** Оценка статьи: повторный голос заменяет прежний */
+  static async rateDoc(payload: DocFeedbackPayload): Promise<{ usefulCount: number; notUsefulCount: number }> {
+    return sendJson(`${API_BASE_URL}/progress/rate-doc`, 'POST', payload)
+  }
+
   // #region Курсы
   static async getCourses(): Promise<CourseCodex[]> {
     return repository.getCourses()

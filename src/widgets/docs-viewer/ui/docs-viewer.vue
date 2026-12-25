@@ -90,7 +90,7 @@ const {
       <span class="docs-workspace__error-icon">⚠️</span>
       <h3 class="docs-workspace__error-title">Не удалось загрузить книгу знаний</h3>
       <p class="docs-workspace__error-text">Проверьте соединение или повторите попытку.</p>
-      <button type="button" class="docs-workspace__error-btn" @click="loadDocs">
+      <button type="button" class="docs-workspace__error-btn" @click="loadDocs()">
         🔄 Повторить попытку
       </button>
     </div>

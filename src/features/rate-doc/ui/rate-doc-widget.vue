@@ -24,6 +24,7 @@ const userChoice = ref<boolean | null>(null)
 const currentUseful = ref<number>(props.usefulCount)
 const currentNotUseful = ref<number>(props.notUsefulCount)
 const isSubmitting = ref<boolean>(false)
+const errorMessage = ref<string>('')
 // #endregion refs
 
 // #region Функции
@@ -31,21 +32,20 @@ const vote = async (isUseful: boolean): Promise<void> => {
   if (hasVoted.value || isSubmitting.value) return
 
   isSubmitting.value = true
+  errorMessage.value = ''
   try {
     const result = await DocApiService.rateDoc({
       docId: props.docId,
       isUseful,
     })
 
-    if (result.success) {
-      hasVoted.value = true
-      userChoice.value = isUseful
-      currentUseful.value = result.usefulCount
-      currentNotUseful.value = result.notUsefulCount
-      emit('rated', { usefulCount: result.usefulCount, notUsefulCount: result.notUsefulCount })
-    }
+    hasVoted.value = true
+    userChoice.value = isUseful
+    currentUseful.value = result.usefulCount
+    currentNotUseful.value = result.notUsefulCount
+    emit('rated', { usefulCount: result.usefulCount, notUsefulCount: result.notUsefulCount })
   } catch (err) {
-    console.error('Ошибка отправки оценки:', err)
+    errorMessage.value = (err as Error).message
   } finally {
     isSubmitting.value = false
   }
@@ -77,6 +77,8 @@ const vote = async (isUseful: boolean): Promise<void> => {
           👎 Нет ({{ currentNotUseful }})
         </button>
       </div>
+
+      <p v-if="errorMessage" class="rate-doc-widget__error" role="alert">{{ errorMessage }}</p>
     </div>
 
     <div v-else class="rate-doc-widget__thank-you">
@@ -97,6 +99,11 @@ const vote = async (isUseful: boolean): Promise<void> => {
   border-radius: 14px;
   backdrop-filter: blur(10px);
   transition: all 0.3s ease;
+
+  &__error {
+    margin: 0.75rem 0 0;
+    color: #fca5a5;
+  }
 
   &__prompt {
     display: flex;

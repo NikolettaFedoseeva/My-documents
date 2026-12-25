@@ -1,5 +1,6 @@
 import { Router, Response } from 'express'
 import { CabinetService } from './cabinet.service'
+import { RatingService } from './rating.service'
 import { ProgressError, ProgressService } from './progress.service'
 import { authMiddleware, AuthenticatedRequest } from '../../middlewares/auth.middleware'
 
@@ -42,3 +43,7 @@ progressRouter.post(
 )
 
 progressRouter.post('/quiz', handle((userId, body) => ProgressService.answerQuiz(userId, body.docId, body.answerId)))
+
+progressRouter.post('/rate-doc', async (req: AuthenticatedRequest, res: Response) =>
+  handle((userId) => RatingService.rateDoc(req.user!, req.body?.docId, req.body?.isUseful))(req, res)
+)
