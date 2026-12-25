@@ -2,21 +2,17 @@
 import { ref, computed } from 'vue'
 import { UiActivityCalendar, UiXpChart } from 'lern-ui-kit'
 import type { ActivityDay, XpDataPoint, XpChartPeriod } from 'lern-ui-kit'
-import { useDocProgressStore } from '@/entities/doc'
+import { XpDay } from '@/entities/course'
 
 // #region defineProps
 interface Props {
-  currentStreak?: number
-  totalXp?: number
+  history: XpDay[]
+  currentStreak: number
+  longestStreak: number
 }
 
-const props = withDefaults(defineProps<Props>(), {
-  currentStreak: 12,
-  totalXp: 1250,
-})
+const props = defineProps<Props>()
 // #endregion defineProps
-
-const progressStore = useDocProgressStore()
 
 // #region refs
 const selectedCalendarDay = ref<ActivityDay | null>(null)
@@ -24,85 +20,27 @@ const selectedChartPoint = ref<XpDataPoint | null>(null)
 const activeChartPeriod = ref<XpChartPeriod>('30d')
 // #endregion refs
 
-// #region Генерация истории активности для календаря
-const activityDays = computed<ActivityDay[]>(() => {
-  const list: ActivityDay[] = []
-  const today = new Date()
-  const streak = Math.max(props.currentStreak, progressStore.streakDays || 1)
+// #region computed
+const byDate = computed(() => new Map(props.history.map((day) => [day.date, day])))
 
-  // Генерируем данные за последние 180 дней
-  for (let i = 180; i >= 0; i--) {
-    const d = new Date(today)
-    d.setDate(today.getDate() - i)
-    const dateStr = d.toISOString().split('T')[0]
+/** Последние `count` дней по UTC (так же группирует сервер), без активности — нули */
+const lastDays = (count: number): XpDay[] =>
+  Array.from({ length: count }, (_, i) => {
+    const date = new Date(Date.now() - (count - 1 - i) * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    return byDate.value.get(date) || { date, xp: 0, count: 0 }
+  })
 
-    // Активность: в дни текущего стрика гарантированно активны
-    const isStreakDay = i < streak
-    // В остальные дни псевдослучайная активность для реалистичного графика
-    const pseudoRand = (d.getFullYear() * 31 + d.getMonth() * 12 + d.getDate() * 7) % 10
-    const isActive = isStreakDay || pseudoRand > 4
+const activityDays = computed<ActivityDay[]>(() => lastDays(181))
 
-    let count = 0
-    let xp = 0
-    let details: string[] | undefined
-
-    if (isActive) {
-      if (isStreakDay) {
-        count = ((d.getDate() * 3) % 9) + 3 // 3..11 действий
-      } else {
-        count = (pseudoRand % 6) + 1
-      }
-
-      xp = count * 25
-      const possibleEvents = [
-        'Изучена глава курса Bookish Codex',
-        'Тренировка памяти 3D Active Recall',
-        'Экспресс-тест самопроверки пройден',
-        'Сдано практическое задание на проверку',
-        'Достигнуто комбо серии 🔥 x3 Combo',
-      ]
-      details = possibleEvents.slice(0, Math.min(3, count))
-    }
-
-    list.push({
-      date: dateStr,
-      count,
-      xp,
-      details,
-    })
-  }
-
-  return list
-})
-// #endregion
-
-// #region Генерация точек для графика XP
 const xpHistoryData = computed<XpDataPoint[]>(() => {
-  const points: XpDataPoint[] = []
-  const today = new Date()
-  const daysCount = activeChartPeriod.value === '7d' ? 7 : (activeChartPeriod.value === '30d' ? 30 : 90)
-
-  for (let i = daysCount - 1; i >= 0; i--) {
-    const d = new Date(today)
-    d.setDate(today.getDate() - i)
-    const dateStr = d.toISOString().split('T')[0]
-    const shortLabel = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`
-
-    // Разброс набранного опыта
-    const factor = (d.getDate() * 13 + d.getMonth() * 7) % 7
-    const dayXp = factor === 0 ? 30 : factor * 45 + (i < 5 ? 120 : 40)
-
-    points.push({
-      date: dateStr,
-      label: shortLabel,
-      xp: dayXp,
-      meta: dayXp > 150 ? '🚀 Ударный день (+лабораторная)' : 'Изучение глав и флешкарт',
-    })
-  }
-
-  return points
+  const count = activeChartPeriod.value === '7d' ? 7 : activeChartPeriod.value === '30d' ? 30 : 90
+  return lastDays(count).map(({ date, xp }) => ({
+    date,
+    label: `${date.slice(8, 10)}.${date.slice(5, 7)}`,
+    xp,
+  }))
 })
-// #endregion
+// #endregion computed
 
 // #region Функции
 const onSelectDay = (day: ActivityDay) => {
@@ -125,7 +63,7 @@ const onSelectPoint = (point: XpDataPoint) => {
         subtitle="Непрерывные стрики занятий, изучение глав и тренировки памяти"
         color-scheme="green"
         :current-streak="props.currentStreak"
-        :longest-streak="Math.max(props.currentStreak, 28)"
+        :longest-streak="props.longestStreak"
         @select-day="onSelectDay"
       />
 

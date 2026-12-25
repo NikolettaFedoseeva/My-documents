@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { DocChapterProgress, DocProgressStorageData, DocStatus } from '../types'
 import { DocProgressApiService } from '../api/doc-progress-api'
+import { XP_PER_LEVEL, levelForXp } from '@/shared/lib/level'
 
 const STORAGE_KEY = 'lern_doc_progress_v1'
 const STORAGE_VERSION = 1
@@ -109,17 +110,17 @@ export const useDocProgressStore = defineStore('doc-progress', () => {
   })
 
   /**
-   * Текущий уровень на основе накопленного XP (100 XP на каждый уровень)
+   * Текущий уровень на основе накопленного XP (500 XP на каждый уровень)
    */
   const userLevel = computed<number>(() => {
-    return Math.floor(totalXp.value / 100) + 1
+    return levelForXp(totalXp.value)
   })
 
   /**
    * Опыт до следующего уровня
    */
   const xpToNextLevel = computed<number>(() => {
-    const nextLevelTarget = userLevel.value * 100
+    const nextLevelTarget = userLevel.value * XP_PER_LEVEL
     return nextLevelTarget - totalXp.value
   })
 

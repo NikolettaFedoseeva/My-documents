@@ -198,6 +198,12 @@ export class ProgressService {
     if (delta !== 0) {
       const user = await supabaseAdmin.from('users').update({ xp: next.xp, level, updated_at: updatedAt }).eq('id', cur.userId)
       if (user.error) throw new Error(user.error.message)
+
+      // История для графиков. Её сбой не должен отменять начисление
+      const event = await supabaseAdmin
+        .from('xp_events')
+        .insert([{ user_id: cur.userId, amount: next.xp - cur.xp, created_at: updatedAt }])
+      if (event.error) console.warn('[progress] История XP не записана:', event.error.message)
     }
 
     return {

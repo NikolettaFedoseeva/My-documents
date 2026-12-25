@@ -48,20 +48,27 @@ export interface ReviewItem extends AssignmentItem {
   studentName: string
 }
 
-export interface Achievement {
-  id: string
-  title: string
-  description: string
-  icon: string
-  unlockedAt?: string
-  isUnlocked: boolean
-}
-
 export interface UserCabinetStats {
   completedCoursesCount: number
   totalCoursesCount: number
   completedLessonsCount: number
-  learningHours: number
+  totalXp: number
   streakDays: number
-  averageScore: number
+  longestStreakDays: number
+  averageScore: number | null
+  masteredFlashcardsCount: number
+  passedQuizzesCount: number
+  passedAssignmentsCount: number
+}
+
+export interface XpDay {
+  date: string
+  xp: number
+  count: number
+}
+
+export interface CabinetData {
+  courses: Course[]
+  stats: UserCabinetStats
+  history: XpDay[]
 }

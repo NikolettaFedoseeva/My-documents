@@ -1,22 +1,26 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { Achievement } from '@/entities/course'
-import { useDocProgressStore, useDocNotesStore } from '@/entities/doc'
+import { UserCabinetStats } from '@/entities/course'
+import { useDocNotesStore } from '@/entities/doc'
 
 // #region defineProps
 interface Props {
-  achievements: Achievement[]
+  stats: UserCabinetStats
 }
 
 const props = defineProps<Props>()
 // #endregion defineProps
 
-const progressStore = useDocProgressStore()
 const notesStore = useDocNotesStore()
 
 const activeFilter = ref<'all' | 'unlocked' | 'locked'>('all')
 
-interface EnrichedAchievement extends Achievement {
+interface EnrichedAchievement {
+  id: string
+  title: string
+  description: string
+  icon: string
+  isUnlocked: boolean
   currentProgress?: number
   targetProgress?: number
   progressPercent?: number
@@ -30,55 +34,50 @@ const dynamicAchievements = computed<EnrichedAchievement[]>(() => {
       title: 'Первый Шаг 👣',
       description: 'Изучите и отметьте прочитанной хотя бы одну главу.',
       icon: '🌱',
-      currentProgress: Math.min(1, progressStore.completedChaptersCount),
+      currentProgress: Math.min(1, props.stats.completedLessonsCount),
       targetProgress: 1,
-      progressPercent: progressStore.completedChaptersCount >= 1 ? 100 : 0,
-      isUnlocked: progressStore.completedChaptersCount >= 1,
-      unlockedAt: progressStore.completedChaptersCount >= 1 ? 'Получено' : undefined,
+      progressPercent: props.stats.completedLessonsCount >= 1 ? 100 : 0,
+      isUnlocked: props.stats.completedLessonsCount >= 1,
     },
     {
       id: 'ach-flashcards-master',
       title: 'Память Чемпиона 🧠',
       description: 'Освойте 5 флешкарт в 3D-тренажёре Active Recall.',
       icon: '🃏',
-      currentProgress: Math.min(5, progressStore.masteredFlashcardsCount),
+      currentProgress: Math.min(5, props.stats.masteredFlashcardsCount),
       targetProgress: 5,
-      progressPercent: Math.min(100, Math.round((progressStore.masteredFlashcardsCount / 5) * 100)),
-      isUnlocked: progressStore.masteredFlashcardsCount >= 5,
-      unlockedAt: progressStore.masteredFlashcardsCount >= 5 ? 'Получено' : undefined,
+      progressPercent: Math.min(100, Math.round((props.stats.masteredFlashcardsCount / 5) * 100)),
+      isUnlocked: props.stats.masteredFlashcardsCount >= 5,
     },
     {
       id: 'ach-quiz-pro',
       title: 'Магистр Тестов 🎯',
       description: 'Успешно пройдите 3 проверочных экспресс-теста.',
       icon: '⚡',
-      currentProgress: Math.min(3, progressStore.completedQuizzesCount),
+      currentProgress: Math.min(3, props.stats.passedQuizzesCount),
       targetProgress: 3,
-      progressPercent: Math.min(100, Math.round((progressStore.completedQuizzesCount / 3) * 100)),
-      isUnlocked: progressStore.completedQuizzesCount >= 3,
-      unlockedAt: progressStore.completedQuizzesCount >= 3 ? 'Получено' : undefined,
+      progressPercent: Math.min(100, Math.round((props.stats.passedQuizzesCount / 3) * 100)),
+      isUnlocked: props.stats.passedQuizzesCount >= 3,
     },
     {
       id: 'ach-streak-fire',
       title: 'Огненный Стрик 🔥',
       description: 'Удерживайте стрик регулярных занятий не менее 3 дней.',
       icon: '🔥',
-      currentProgress: Math.min(3, progressStore.streakDays),
+      currentProgress: Math.min(3, props.stats.streakDays),
       targetProgress: 3,
-      progressPercent: Math.min(100, Math.round((progressStore.streakDays / 3) * 100)),
-      isUnlocked: progressStore.streakDays >= 3,
-      unlockedAt: progressStore.streakDays >= 3 ? 'Получено' : undefined,
+      progressPercent: Math.min(100, Math.round((props.stats.streakDays / 3) * 100)),
+      isUnlocked: props.stats.streakDays >= 3,
     },
     {
       id: 'ach-xp-500',
       title: 'Охотник за Опытом 💎',
       description: 'Наберите суммарно 500+ XP за изучение уроков и комбо.',
       icon: '💎',
-      currentProgress: Math.min(500, progressStore.totalXp),
+      currentProgress: Math.min(500, props.stats.totalXp),
       targetProgress: 500,
-      progressPercent: Math.min(100, Math.round((progressStore.totalXp / 500) * 100)),
-      isUnlocked: progressStore.totalXp >= 500,
-      unlockedAt: progressStore.totalXp >= 500 ? 'Получено' : undefined,
+      progressPercent: Math.min(100, Math.round((props.stats.totalXp / 500) * 100)),
+      isUnlocked: props.stats.totalXp >= 500,
     },
     {
       id: 'ach-notes-keeper',
@@ -89,17 +88,16 @@ const dynamicAchievements = computed<EnrichedAchievement[]>(() => {
       targetProgress: 1,
       progressPercent: notesStore.totalBookmarksCount + notesStore.totalNotesCount >= 1 ? 100 : 0,
       isUnlocked: notesStore.totalBookmarksCount + notesStore.totalNotesCount >= 1,
-      unlockedAt: notesStore.totalBookmarksCount + notesStore.totalNotesCount >= 1 ? 'Получено' : undefined,
     },
     {
-      id: 'ach-fsd-master',
-      title: 'Архитектор FSD 🏛️',
-      description: 'Освойте методологию Feature-Sliced Design и сдайте курсовой проект.',
+      id: 'ach-first-lab',
+      title: 'Первая Лабораторная 🧪',
+      description: 'Сдайте практическое задание и получите «Принято».',
       icon: '👑',
-      currentProgress: 0,
+      currentProgress: Math.min(1, props.stats.passedAssignmentsCount),
       targetProgress: 1,
-      progressPercent: 0,
-      isUnlocked: false,
+      progressPercent: props.stats.passedAssignmentsCount >= 1 ? 100 : 0,
+      isUnlocked: props.stats.passedAssignmentsCount >= 1,
     },
   ]
 

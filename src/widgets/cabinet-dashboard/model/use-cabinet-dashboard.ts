@@ -1,57 +1,49 @@
 import { ref, onMounted } from 'vue'
-import { Course, AssignmentItem, Achievement, UserCabinetStats, CourseApiService } from '@/entities/course'
+import { Course, AssignmentItem, UserCabinetStats, XpDay, CourseApiService } from '@/entities/course'
 import { User, UserApiService } from '@/entities/user'
-import { useDocProgressStore } from '@/entities/doc'
+import { levelForXp } from '@/shared/lib/level'
 
 export type CabinetTab = 'courses' | 'assignments' | 'review' | 'notes' | 'achievements' | 'activity' | 'settings'
 
 export function useCabinetDashboard() {
-  const progressStore = useDocProgressStore()
-
   // #region refs
   const activeTab = ref<CabinetTab>('courses')
   const user = ref<User | null>(null)
   const stats = ref<UserCabinetStats | null>(null)
   const courses = ref<Course[]>([])
   const assignments = ref<AssignmentItem[]>([])
-  const achievements = ref<Achievement[]>([])
+  const history = ref<XpDay[]>([])
   const isLoading = ref<boolean>(true)
   const assignmentsError = ref<string>('')
+  const loadError = ref<string>('')
   // #endregion refs
 
   // #region Функции
   const loadCabinetData = async (): Promise<void> => {
     isLoading.value = true
+    loadError.value = ''
     try {
-      const [userData, statsData, coursesData, assignmentsData, achievementsData] = await Promise.all([
+      const [userData, cabinet, assignmentsData] = await Promise.all([
         UserApiService.getCurrentUser(),
-        CourseApiService.getCabinetStats(),
-        CourseApiService.getUserCourses(),
+        CourseApiService.getCabinet(),
         // Отказ заданий не должен ронять весь кабинет
         CourseApiService.getAssignments().catch((err: Error) => {
           assignmentsError.value = err.message
           return [] as AssignmentItem[]
         }),
-        CourseApiService.getAchievements(),
       ])
 
-      user.value = userData
-      if (user.value) {
-        user.value.xp = (user.value.xp || 0) + progressStore.totalXp
-        user.value.level = progressStore.userLevel
+      user.value = userData && {
+        ...userData,
+        xp: cabinet.stats.totalXp,
+        level: levelForXp(cabinet.stats.totalXp),
       }
-
-      stats.value = statsData
-      if (stats.value) {
-        stats.value.streakDays = Math.max(stats.value.streakDays, progressStore.streakDays)
-        stats.value.completedLessonsCount += progressStore.completedChaptersCount
-      }
-
-      courses.value = coursesData
+      stats.value = cabinet.stats
+      courses.value = cabinet.courses
+      history.value = cabinet.history
       assignments.value = assignmentsData
-      achievements.value = achievementsData
     } catch (err) {
-      console.error('Ошибка загрузки данных кабинета:', err)
+      loadError.value = (err as Error).message
     } finally {
       isLoading.value = false
     }
@@ -74,9 +66,10 @@ export function useCabinetDashboard() {
     stats,
     courses,
     assignments,
-    achievements,
+    history,
     isLoading,
     assignmentsError,
+    loadError,
     setTab,
   }
 }

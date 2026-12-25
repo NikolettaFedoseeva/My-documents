@@ -52,10 +52,10 @@ describe('Doc Progress Store', () => {
     const store = useDocProgressStore()
     expect(store.userLevel).toBe(1)
 
-    // Добавляем 250 XP
-    store.addBonusXp(250)
-    expect(store.totalXp).toBe(250)
-    // 250 XP / 100 = 2.5 -> Уровень 3
+    // Добавляем 1050 XP
+    store.addBonusXp(1050)
+    expect(store.totalXp).toBe(1050)
+    // 1050 XP / 500 = 2.1 -> Уровень 3
     expect(store.userLevel).toBe(3)
   })
 

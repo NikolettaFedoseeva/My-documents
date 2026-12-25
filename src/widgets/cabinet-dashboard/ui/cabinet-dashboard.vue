@@ -31,9 +31,10 @@ const {
   stats,
   courses,
   assignments,
-  achievements,
+  history,
   isLoading,
   assignmentsError,
+  loadError,
   setTab,
 } = useCabinetDashboard()
 // #endregion composable
@@ -54,6 +55,8 @@ const onContinueCourse = (courseId: string): void => {
       <div class="cabinet-dashboard__spinner"></div>
       <span>Загрузка данных личного кабинета...</span>
     </div>
+
+    <p v-else-if="loadError" role="alert">Не удалось загрузить кабинет: {{ loadError }}</p>
 
     <div v-else class="cabinet-dashboard__container">
       <!-- Баннер профиля -->
@@ -95,7 +98,7 @@ const onContinueCourse = (courseId: string): void => {
           :class="{ 'cabinet-dashboard__tab-btn--active': activeTab === 'achievements' }"
           @click="setTab('achievements')"
         >
-          <span>🏆 Достижения ({{ achievements.length }})</span>
+          <span>🏆 Достижения</span>
         </button>
 
         <button
@@ -147,14 +150,15 @@ const onContinueCourse = (courseId: string): void => {
         />
 
         <CabinetAchievementsTab
-          v-else-if="activeTab === 'achievements'"
-          :achievements="achievements"
+          v-else-if="activeTab === 'achievements' && stats"
+          :stats="stats"
         />
 
         <CabinetActivityTab
-          v-else-if="activeTab === 'activity'"
-          :current-streak="stats?.streakDays || 12"
-          :total-xp="user?.xp || 1250"
+          v-else-if="activeTab === 'activity' && stats"
+          :history="history"
+          :current-streak="stats.streakDays"
+          :longest-streak="stats.longestStreakDays"
         />
 
         <CabinetNotesTab

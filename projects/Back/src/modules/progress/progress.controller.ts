@@ -1,4 +1,5 @@
 import { Router, Response } from 'express'
+import { CabinetService } from './cabinet.service'
 import { ProgressError, ProgressService } from './progress.service'
 import { authMiddleware, AuthenticatedRequest } from '../../middlewares/auth.middleware'
 
@@ -25,6 +26,8 @@ const toAmount = (raw: unknown): number => {
 }
 
 progressRouter.get('/me', handle((userId) => ProgressService.getUserProgress(userId)))
+
+progressRouter.get('/cabinet', handle((userId) => CabinetService.getCabinet(userId)))
 
 progressRouter.post(
   '/toggle-chapter',

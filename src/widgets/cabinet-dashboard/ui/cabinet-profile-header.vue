@@ -25,7 +25,7 @@ const props = defineProps<Props>()
       <div class="cabinet-profile-header__meta">
         <div class="cabinet-profile-header__name-row">
           <h2 class="cabinet-profile-header__name">{{ props.user.name }}</h2>
-          <span class="cabinet-profile-header__rank">Level 5 · Senior Learner</span>
+          <span class="cabinet-profile-header__rank">Уровень {{ props.user.level }}</span>
         </div>
         <p class="cabinet-profile-header__email">{{ props.user.email }}</p>
       </div>
@@ -60,17 +60,17 @@ const props = defineProps<Props>()
       </div>
 
       <div class="cabinet-profile-header__kpi">
-        <span class="cabinet-profile-header__kpi-icon">⏱️</span>
+        <span class="cabinet-profile-header__kpi-icon">⚡</span>
         <div class="cabinet-profile-header__kpi-data">
-          <span class="cabinet-profile-header__kpi-value">{{ props.stats.learningHours }} ч</span>
-          <span class="cabinet-profile-header__kpi-label">Часов практики</span>
+          <span class="cabinet-profile-header__kpi-value">{{ props.stats.totalXp }}</span>
+          <span class="cabinet-profile-header__kpi-label">Всего XP</span>
         </div>
       </div>
 
       <div class="cabinet-profile-header__kpi">
         <span class="cabinet-profile-header__kpi-icon">🎯</span>
         <div class="cabinet-profile-header__kpi-data">
-          <span class="cabinet-profile-header__kpi-value">{{ props.stats.averageScore }}%</span>
+          <span class="cabinet-profile-header__kpi-value">{{ props.stats.averageScore === null ? '—' : `${props.stats.averageScore}%` }}</span>
           <span class="cabinet-profile-header__kpi-label">Средний балл</span>
         </div>
       </div>
