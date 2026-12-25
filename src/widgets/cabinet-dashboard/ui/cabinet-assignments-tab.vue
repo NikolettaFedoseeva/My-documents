@@ -16,9 +16,6 @@ const emit = defineEmits<{
 }>()
 // #endregion defineEmits
 
-// #region Store
-// #endregion Store
-
 // #region refs
 const activeFilter = ref<'all' | 'pending' | 'review' | 'passed' | 'rejected'>('all')
 const searchQuery = ref<string>('')
@@ -32,13 +29,6 @@ const submitRepoUrl = ref<string>('')
 const submitCode = ref<string>('')
 const submitNotes = ref<string>('')
 const isSubmitting = ref<boolean>(false)
-
-// Модалка быстрой проверки ментором
-const isGradeModalOpen = ref<boolean>(false)
-const gradeStatus = ref<'passed' | 'rejected'>('passed')
-const gradeScore = ref<number>(95)
-const gradeComment = ref<string>('Отличное решение! Задание зачтено.')
-const isGrading = ref<boolean>(false)
 // #endregion refs
 
 // #region computed
@@ -110,44 +100,6 @@ const handleAssignmentSubmit = async () => {
   }
 }
 
-const openGradeModal = (assignment: AssignmentItem) => {
-  selectedAssignment.value = assignment
-  gradeStatus.value = 'passed'
-  gradeScore.value = 95
-  gradeComment.value = 'Отличная реализация! Все требования лабораторной соблюдены.'
-  isGradeModalOpen.value = true
-}
-
-const closeGradeModal = () => {
-  isGradeModalOpen.value = false
-  selectedAssignment.value = null
-}
-
-const handleGradeSubmit = async () => {
-  if (!selectedAssignment.value) return
-
-  isGrading.value = true
-  try {
-    const updated = await CourseApiService.gradeAssignment(selectedAssignment.value.id, {
-      status: gradeStatus.value,
-      score: gradeScore.value,
-      comment: gradeComment.value,
-    })
-
-    const index = localAssignments.value.findIndex((a) => a.id === updated.id)
-    if (index !== -1) {
-      localAssignments.value[index] = updated
-    }
-
-    emit('update:assignments', [...localAssignments.value])
-    closeGradeModal()
-  } catch (err) {
-    console.error('Ошибка оценивания задания:', err)
-    alert(`Не удалось оценить работу: ${(err as Error).message}`)
-  } finally {
-    isGrading.value = false
-  }
-}
 // #endregion Функции
 </script>
 
@@ -321,6 +273,8 @@ const handleGradeSubmit = async () => {
             </a>
           </div>
 
+          <pre v-if="item.submission.code" class="assignment-card__sub-code">{{ item.submission.code }}</pre>
+
           <p v-if="item.submission.notes" class="assignment-card__sub-notes">
             «{{ item.submission.notes }}»
           </p>
@@ -357,15 +311,6 @@ const handleGradeSubmit = async () => {
             Обновить отправленное решение ✏️
           </button>
 
-          <!-- Кнопка быстрой проверки (удобно для тестирования роли автора/ментора) -->
-          <button
-            type="button"
-            class="action-btn action-btn--mentor"
-            title="Протестировать оценку ментора"
-            @click="openGradeModal(item)"
-          >
-            🎓 Оценить как ментор
-          </button>
         </div>
       </div>
     </div>
@@ -455,82 +400,17 @@ const handleGradeSubmit = async () => {
         </div>
       </div>
     </div>
-
-    <!-- Модальное окно быстрой оценки ментором -->
-    <div v-if="isGradeModalOpen && selectedAssignment" class="modal-overlay" @click.self="closeGradeModal">
-      <div class="modal-card">
-        <div class="modal-card__header">
-          <div>
-            <span class="modal-card__badge modal-card__badge--mentor">Кабинет Ментора</span>
-            <h3 class="modal-card__title">Оценка: {{ selectedAssignment.title }}</h3>
-          </div>
-          <button type="button" class="modal-card__close" @click="closeGradeModal">✕</button>
-        </div>
-
-        <div class="modal-card__body">
-          <div class="form-group">
-            <label class="form-label">Вердикт:</label>
-            <div class="verdict-switcher">
-              <button
-                type="button"
-                class="verdict-btn"
-                :class="{ 'verdict-btn--passed': gradeStatus === 'passed' }"
-                @click="gradeStatus = 'passed'"
-              >
-                ✓ Принять работу
-              </button>
-              <button
-                type="button"
-                class="verdict-btn"
-                :class="{ 'verdict-btn--rejected': gradeStatus === 'rejected' }"
-                @click="gradeStatus = 'rejected'"
-              >
-                ✕ Отправить на доработку
-              </button>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Баллы (из {{ selectedAssignment.maxScore }}):</label>
-            <input
-              v-model.number="gradeScore"
-              type="number"
-              min="0"
-              :max="selectedAssignment.maxScore"
-              class="form-input"
-            />
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Комментарий и рекомендации ментора:</label>
-            <textarea
-              v-model="gradeComment"
-              rows="3"
-              placeholder="Опишите, что сделано отлично и что можно улучшить..."
-              class="form-textarea"
-            />
-          </div>
-        </div>
-
-        <div class="modal-card__footer">
-          <button type="button" class="modal-btn modal-btn--secondary" @click="closeGradeModal">
-            Отмена
-          </button>
-          <button
-            type="button"
-            class="modal-btn modal-btn--primary"
-            :disabled="isGrading"
-            @click="handleGradeSubmit"
-          >
-            {{ isGrading ? 'Сохранение...' : 'Зафиксировать оценку ✓' }}
-          </button>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
 <style scoped lang="scss">
+.assignment-card__sub-code {
+  max-height: 180px;
+  overflow: auto;
+  margin: 0.5rem 0;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+}
 .cabinet-assignments-tab {
   display: flex;
   flex-direction: column;
@@ -1136,35 +1016,6 @@ const handleGradeSubmit = async () => {
 .form-hint {
   font-size: 0.75rem;
   color: #64748b;
-}
-
-.verdict-switcher {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.verdict-btn {
-  flex: 1;
-  padding: 0.6rem;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #94a3b8;
-  font-weight: 600;
-  font-size: 0.85rem;
-  cursor: pointer;
-
-  &--passed {
-    background: rgba(16, 185, 129, 0.2);
-    border-color: #10b981;
-    color: #6ee7b7;
-  }
-
-  &--rejected {
-    background: rgba(239, 68, 68, 0.2);
-    border-color: #ef4444;
-    color: #fca5a5;
-  }
 }
 
 .modal-btn {

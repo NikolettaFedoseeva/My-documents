@@ -38,6 +38,11 @@ describe('DocHttpRepository', () => {
     })
   })
 
+  test('скрытый курс (404) не подменяется локальной копией', async () => {
+    mockFetch().mockResolvedValue(makeResponse({ ok: false, status: 404 }))
+    expect(await new DocHttpRepository().getCourseById('vue3-mastery')).toBeNull()
+  })
+
   describe('createCourse', () => {
     const dto = { title: 'Новый курс', slug: 'new-course', description: 'Описание', category: 'Frontend' } as never
 

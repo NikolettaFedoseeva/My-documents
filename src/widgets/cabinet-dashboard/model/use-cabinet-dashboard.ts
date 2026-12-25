@@ -3,7 +3,7 @@ import { Course, AssignmentItem, Achievement, UserCabinetStats, CourseApiService
 import { User, UserApiService } from '@/entities/user'
 import { useDocProgressStore } from '@/entities/doc'
 
-export type CabinetTab = 'courses' | 'assignments' | 'notes' | 'achievements' | 'activity' | 'settings'
+export type CabinetTab = 'courses' | 'assignments' | 'review' | 'notes' | 'achievements' | 'activity' | 'settings'
 
 export function useCabinetDashboard() {
   const progressStore = useDocProgressStore()
@@ -16,6 +16,7 @@ export function useCabinetDashboard() {
   const assignments = ref<AssignmentItem[]>([])
   const achievements = ref<Achievement[]>([])
   const isLoading = ref<boolean>(true)
+  const assignmentsError = ref<string>('')
   // #endregion refs
 
   // #region Функции
@@ -26,7 +27,11 @@ export function useCabinetDashboard() {
         UserApiService.getCurrentUser(),
         CourseApiService.getCabinetStats(),
         CourseApiService.getUserCourses(),
-        CourseApiService.getAssignments(),
+        // Отказ заданий не должен ронять весь кабинет
+        CourseApiService.getAssignments().catch((err: Error) => {
+          assignmentsError.value = err.message
+          return [] as AssignmentItem[]
+        }),
         CourseApiService.getAchievements(),
       ])
 
@@ -71,6 +76,7 @@ export function useCabinetDashboard() {
     assignments,
     achievements,
     isLoading,
+    assignmentsError,
     setTab,
   }
 }

@@ -49,6 +49,27 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
   next()
 }
 
+/**
+ * Для публичных маршрутов: узнаёт пользователя, если токен действующий, иначе считает гостем.
+ */
+export async function optionalAuth(req: AuthenticatedRequest, _res: Response, next: NextFunction) {
+  const header = req.headers.authorization
+  if (header?.startsWith('Bearer ')) {
+    try {
+      const { userId } = jwt.verify(header.split(' ')[1], env.jwtSecret) as JwtPayload
+      const { data } = await supabaseAdmin
+        .from('users')
+        .select('id, email, role, is_banned')
+        .eq('id', userId)
+        .maybeSingle()
+      if (data && !data.is_banned) req.user = { userId: data.id, email: data.email, role: data.role }
+    } catch {
+      // Недействительный токен — просто гость
+    }
+  }
+  next()
+}
+
 export function requireRoles(...allowedRoles: string[]) {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     if (!req.user) {

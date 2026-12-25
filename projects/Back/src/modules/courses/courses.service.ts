@@ -3,7 +3,7 @@ import { JwtPayload } from '../../types'
 import { assertCourseAccess } from './courses.access'
 
 /** Поля, которые разрешено менять через PUT (author_id, id и course_id — нет) */
-const COURSE_FIELDS = ['slug', 'title', 'description', 'badge', 'icon', 'order'] as const
+const COURSE_FIELDS = ['slug', 'title', 'description', 'badge', 'icon', 'order', 'is_published'] as const
 const CATEGORY_FIELDS = ['title', 'description', 'icon', 'order'] as const
 
 const pick = (source: any, keys: readonly string[]): Record<string, unknown> => {
@@ -12,6 +12,10 @@ const pick = (source: any, keys: readonly string[]): Record<string, unknown> => 
   return Object.fromEntries(entries)
 }
 
+/** Черновик видят только админ и автор курса */
+const canSee = (course: any, user?: JwtPayload): boolean =>
+  course?.is_published !== false || user?.role === 'admin' || (!!user && course.author_id === user.userId)
+
 const randomSuffix = (): string => Math.random().toString(36).substring(2, 7)
 
 const check = ({ error }: { error: { message: string } | null }): void => {
@@ -19,19 +23,19 @@ const check = ({ error }: { error: { message: string } | null }): void => {
 }
 
 export class CoursesService {
-  static async getAllCourses() {
+  static async getAllCourses(user?: JwtPayload) {
     const { data, error } = await supabaseAdmin
       .from('courses')
       .select('*, categories(*, docs(*))')
       .order('order', { ascending: true })
 
     if (error) throw new Error(error.message)
-    return (data || []).map((c) => this.formatCourse(c))
+    return (data || []).filter((c) => canSee(c, user)).map((c) => this.formatCourse(c))
   }
 
-  static async getCourseByIdOrSlug(idOrSlug: string) {
+  static async getCourseByIdOrSlug(idOrSlug: string, user?: JwtPayload) {
     const row = await this.findCourseRow('id', idOrSlug) || await this.findCourseRow('slug', idOrSlug)
-    return row ? this.formatCourse(row) : null
+    return row && canSee(row, user) ? this.formatCourse(row) : null
   }
 
   /** Значение передаётся параметром eq, а не склеивается в фильтр or(...) */
@@ -71,7 +75,7 @@ export class CoursesService {
   static async updateCourse(id: string, dto: any) {
     const { data, error } = await supabaseAdmin
       .from('courses')
-      .update({ ...pick(dto, COURSE_FIELDS), updated_at: new Date().toISOString() })
+      .update({ ...pick({ ...dto, is_published: dto.isPublished }, COURSE_FIELDS), updated_at: new Date().toISOString() })
       .eq('id', id)
       .select('*, categories(*, docs(*))')
       .single()
@@ -86,7 +90,11 @@ export class CoursesService {
     return { success: true }
   }
 
-  static async getCategories(courseId?: string) {
+  static async getCategories(courseId?: string, user?: JwtPayload) {
+    const courses = await supabaseAdmin.from('courses').select('id, author_id, is_published')
+    if (courses.error) throw new Error(courses.error.message)
+    const hidden = new Set((courses.data || []).filter((c) => !canSee(c, user)).map((c) => c.id))
+
     let query = supabaseAdmin.from('categories').select('*, docs(*)').order('order', { ascending: true })
     if (courseId) {
       query = query.eq('course_id', courseId)
@@ -94,7 +102,7 @@ export class CoursesService {
 
     const { data, error } = await query
     if (error) throw new Error(error.message)
-    return (data || []).map((cat) => this.formatCategory(cat))
+    return (data || []).filter((cat) => !hidden.has(cat.course_id)).map((cat) => this.formatCategory(cat))
   }
 
   static async createCategory(dto: any) {
@@ -136,10 +144,22 @@ export class CoursesService {
     return { success: true }
   }
 
-  static async getDocById(id: string) {
+  static async getDocById(id: string, user?: JwtPayload) {
     const { data, error } = await supabaseAdmin.from('docs').select('*').eq('id', id).single()
     if (error || !data) return null
+    if (!(await this.isDocVisible(data.category_id, user))) return null
     return this.formatDocItem(data)
+  }
+
+  private static async isDocVisible(categoryId: string, user?: JwtPayload): Promise<boolean> {
+    const category = await supabaseAdmin.from('categories').select('course_id').eq('id', categoryId).maybeSingle()
+    if (!category.data) return false
+    const course = await supabaseAdmin
+      .from('courses')
+      .select('author_id, is_published')
+      .eq('id', category.data.course_id)
+      .maybeSingle()
+    return Boolean(course.data) && canSee(course.data, user)
   }
 
   static async createDoc(dto: any) {
@@ -213,6 +233,7 @@ export class CoursesService {
       badge: courseData.badge || 'PRO',
       icon: courseData.icon || '📘',
       order: courseData.order || 0,
+      is_published: courseData.isPublished !== false,
     }
 
     if (isOverwrite) {
@@ -252,7 +273,7 @@ export class CoursesService {
       throw err
     }
 
-    return this.getCourseByIdOrSlug(courseId)
+    return this.getCourseByIdOrSlug(courseId, user)
   }
 
   /** Строки модулей и статей из файла. Старые id сохраняются только внутри того же курса */
@@ -305,6 +326,7 @@ export class CoursesService {
       icon: course.icon || '📘',
       order: course.order || 0,
       authorId: course.author_id ?? null,
+      isPublished: course.is_published !== false,
       modulesCount: formattedCategories.length,
       chaptersCount: totalChapters,
       modules: formattedCategories,

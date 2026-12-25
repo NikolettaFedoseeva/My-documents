@@ -76,7 +76,7 @@ export class DocAdapter {
         avatar: author.avatar || DEFAULT_AUTHOR.avatar,
       },
       tags: Array.isArray(dto.tags) ? dto.tags : [],
-      // Сервер отдаёт только опубликованные курсы; явный false (черновик) сохраняем
+      // Черновики сервер отдаёт только автору и админу
       isPublished: dto.isPublished !== false,
       modules,
       totalChapters: dto.totalChapters ?? dto.chaptersCount ?? chaptersInModules,

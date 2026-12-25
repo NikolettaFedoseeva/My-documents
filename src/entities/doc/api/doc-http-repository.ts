@@ -50,6 +50,8 @@ export class DocHttpRepository implements DocRepository {
       const response = await fetch(`${COURSES_API_URL}/${id}`, {
         headers: this.getHeaders(),
       })
+      // 404 — курс скрыт или удалён: локальную копию не подставляем
+      if (response.status === 404) return null
       if (response.ok) {
         return DocAdapter.toCourse(await response.json())
       }
@@ -64,6 +66,8 @@ export class DocHttpRepository implements DocRepository {
       const response = await fetch(`${COURSES_API_URL}/${slug}`, {
         headers: this.getHeaders(),
       })
+      // 404 — курс скрыт или удалён: локальную копию не подставляем
+      if (response.status === 404) return null
       if (response.ok) {
         return DocAdapter.toCourse(await response.json())
       }
@@ -118,6 +122,8 @@ export class DocHttpRepository implements DocRepository {
       const response = await fetch(`${COURSES_API_URL}/docs/${id}`, {
         headers: this.getHeaders(),
       })
+      // 404 — курс скрыт или удалён: локальную копию не подставляем
+      if (response.status === 404) return null
       if (response.ok) {
         return DocAdapter.toDoc(await response.json())
       }

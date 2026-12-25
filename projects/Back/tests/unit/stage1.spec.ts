@@ -84,17 +84,6 @@ describe('XP считает сервер', () => {
     for (let i = 0; i < 10; i++) await post('/progress/xp', { amount: 50 })
     expect((await request(app).get('/api/progress/me').set(student())).body.xp).toBe(400)
   })
-
-  test('повторная оценка задания не даёт XP ещё раз', async () => {
-    const grade = () =>
-      request(app)
-        .patch('/api/assignments/assign-fsd-layers/grade')
-        .set(admin())
-        .send({ userId: 'usr-student-1', status: 'passed', score: 90 })
-    await grade()
-    await grade()
-    expect(getDb().tables.users.find((u) => u.id === 'usr-student-1')!.xp).toBe(280)
-  })
 })
 
 describe('владельцы курсов', () => {

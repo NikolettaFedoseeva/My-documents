@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCabinetDashboard } from '../model/use-cabinet-dashboard'
 import CabinetProfileHeader from './cabinet-profile-header.vue'
@@ -8,6 +9,8 @@ import CabinetAchievementsTab from './cabinet-achievements-tab.vue'
 import CabinetActivityTab from './cabinet-activity-tab.vue'
 import CabinetNotesTab from './cabinet-notes-tab.vue'
 import CabinetSettingsTab from './cabinet-settings-tab.vue'
+import CabinetReviewTab from './cabinet-review-tab.vue'
+import { useUserSessionStore } from '@/entities/user'
 import { useDocNotesStore } from '@/entities/doc'
 
 // #region defineEmits
@@ -18,6 +21,8 @@ const emit = defineEmits<{
 
 const router = useRouter()
 const notesStore = useDocNotesStore()
+const sessionStore = useUserSessionStore()
+const canReview = computed<boolean>(() => sessionStore.hasRole(['admin', 'teacher', 'author']))
 
 // #region composable
 const {
@@ -28,6 +33,7 @@ const {
   assignments,
   achievements,
   isLoading,
+  assignmentsError,
   setTab,
 } = useCabinetDashboard()
 // #endregion composable
@@ -74,6 +80,16 @@ const onContinueCourse = (courseId: string): void => {
         </button>
 
         <button
+          v-if="canReview"
+          type="button"
+          class="cabinet-dashboard__tab-btn"
+          :class="{ 'cabinet-dashboard__tab-btn--active': activeTab === 'review' }"
+          @click="setTab('review')"
+        >
+          <span>🎓 Проверка работ</span>
+        </button>
+
+        <button
           type="button"
           class="cabinet-dashboard__tab-btn"
           :class="{ 'cabinet-dashboard__tab-btn--active': activeTab === 'achievements' }"
@@ -117,6 +133,12 @@ const onContinueCourse = (courseId: string): void => {
           :courses="courses"
           @continue-course="onContinueCourse"
         />
+
+        <p v-else-if="activeTab === 'assignments' && assignmentsError" role="alert">
+          Не удалось загрузить задания: {{ assignmentsError }}
+        </p>
+
+        <CabinetReviewTab v-else-if="activeTab === 'review' && canReview" />
 
         <CabinetAssignmentsTab
           v-else-if="activeTab === 'assignments'"

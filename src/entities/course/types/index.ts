@@ -42,6 +42,12 @@ export interface AssignmentItem {
   mentorFeedback?: AssignmentMentorFeedback
 }
 
+/** Работа в очереди ментора: задание вместе с решением конкретного студента */
+export interface ReviewItem extends AssignmentItem {
+  userId: string
+  studentName: string
+}
+
 export interface Achievement {
   id: string
   title: string

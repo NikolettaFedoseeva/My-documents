@@ -1,4 +1,4 @@
-import { Course, AssignmentItem, Achievement, UserCabinetStats } from '../types'
+import { Course, AssignmentItem, ReviewItem, Achievement, UserCabinetStats } from '../types'
 
 const MOCK_COURSES: Course[] = [
   {
@@ -114,15 +114,9 @@ const MOCK_STATS: UserCabinetStats = {
   averageScore: 96,
 }
 
-import { API_BASE_URL, getAuthHeaders, sendJson } from '@/shared/api'
-
-const STORAGE_KEY_ASSIGNMENTS = 'lern_user_assignments_v1'
+import { API_BASE_URL, apiFetch, sendJson } from '@/shared/api'
 
 export class CourseApiService {
-  private static getHeaders(): HeadersInit {
-    return getAuthHeaders()
-  }
-
   /**
    * Получение списка всех курсов пользователя
    */
@@ -135,121 +129,25 @@ export class CourseApiService {
   }
 
   /**
-   * Получение списка практических заданий и лабораторных работ
+   * Задания текущего пользователя вместе с его решениями
    */
   static async getAssignments(): Promise<AssignmentItem[]> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/assignments`, {
-        headers: this.getHeaders(),
-      })
-      if (response.ok) {
-        const data = await response.json()
-        if (Array.isArray(data)) {
-          localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(data))
-          return data
-        }
-      }
-    } catch (e) {
-      // Fallback
+    return this.read<AssignmentItem[]>('/assignments')
+  }
+
+  /**
+   * Работы, ожидающие проверки (для ментора)
+   */
+  static async getReviewQueue(): Promise<ReviewItem[]> {
+    return this.read<ReviewItem[]>('/assignments/review')
+  }
+
+  private static async read<T>(path: string): Promise<T> {
+    const result = await apiFetch<T>(path)
+    if (!result.ok) {
+      throw new Error(result.status === 0 ? 'Нет связи с сервером.' : result.error)
     }
-
-    try {
-      const cached = localStorage.getItem(STORAGE_KEY_ASSIGNMENTS)
-      if (cached) {
-        const parsed = JSON.parse(cached)
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed
-      }
-    } catch (e) {
-      // Ignored
-    }
-
-    const defaultItems: AssignmentItem[] = [
-      {
-        id: 'assign-vue-reactive',
-        title: 'Лабораторная №1: Реактивная система на Proxy и Custom Ref',
-        courseTitle: 'Vue 3 & Composition API',
-        courseSlug: 'vue3-mastery',
-        type: 'lab',
-        description: 'Разработать собственный мини-движок реактивности с поддержкой track, trigger и customRef для кеширования тяжелых вычислений.',
-        requirements: [
-          'Реализация функции reactive() через ES6 Proxy',
-          'Механизм сбора зависимостей в effect()',
-          'Поддержка отслеживания изменений во вложенных объектах',
-        ],
-        maxScore: 100,
-        xpReward: 150,
-        status: 'passed',
-        score: 95,
-        submittedAt: 'Вчера, 18:30',
-        submission: {
-          repoUrl: 'https://github.com/student/vue3-proxy-lab',
-          notes: 'Выполнил все требования + добавил поддержку ShallowRef.',
-          submittedAt: 'Вчера, 18:30',
-        },
-        mentorFeedback: {
-          reviewerName: 'Елена (Преподаватель)',
-          comment: 'Великолепная работа! Чистый код, отличная реализация WeakMap для связывания зависимостей.',
-          reviewedAt: 'Сегодня, 10:15',
-        },
-      },
-      {
-        id: 'assign-ts-generics',
-        title: 'Лабораторная №2: Типизация библиотеки валидации с Infer и Generics',
-        courseTitle: 'TypeScript Pro: Продвинутая Типизация',
-        courseSlug: 'ts-pro',
-        type: 'lab',
-        description: 'Спроектировать строго типизированную библиотеку схем валидации (аналог Zod) с выводом типов через infer.',
-        requirements: [
-          'Условный тип InferType<Schema>',
-          'Строгая проверка типов полей в рантайме и дизайн-тайме',
-          'Запрет лишних свойств через Record<string, unknown>',
-        ],
-        maxScore: 100,
-        xpReward: 200,
-        status: 'review',
-        submittedAt: '2 дня назад, 14:20',
-        submission: {
-          repoUrl: 'https://github.com/student/ts-schema-validator',
-          notes: 'Реализовал базовые типы: string, number, object, array.',
-          submittedAt: '2 дня назад, 14:20',
-        },
-      },
-      {
-        id: 'assign-fsd-layers',
-        title: 'Практическая работа №3: Декомпозиция фичи и слоёв по методологии FSD',
-        courseTitle: 'Feature-Sliced Design: Архитектура',
-        courseSlug: 'fsd-arch',
-        type: 'project',
-        description: 'Произвести рефакторинг спагетти-компонента корзины интернет-магазина в строгую архитектуру FSD.',
-        requirements: [
-          'Выделение Entities (cart, product), Features (add-to-cart), Widgets (cart-modal)',
-          'Соблюдение правил однонаправленного потока импортов',
-          'Оформление публичных API через index.ts',
-        ],
-        maxScore: 100,
-        xpReward: 180,
-        status: 'pending',
-      },
-      {
-        id: 'assign-pg-btree',
-        title: 'Лабораторная №4: Оптимизация сложных запросов и анализ EXPLAIN ANALYZE',
-        courseTitle: 'PostgreSQL: От индексов до оптимизации',
-        courseSlug: 'postgres-db',
-        type: 'lab',
-        description: 'Настроить составные B-Tree и GIN индексы для ускорения поиска по 1 000 000 строк таблицы заказов.',
-        requirements: [
-          'Ускорение запроса фильтрации с 850ms до < 10ms',
-          'Анализ Buffer Hits и устранение Seq Scan',
-          'Отчёт с логами EXPLAIN (ANALYZE, BUFFERS)',
-        ],
-        maxScore: 100,
-        xpReward: 150,
-        status: 'pending',
-      },
-    ]
-
-    localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(defaultItems))
-    return defaultItems
+    return result.data as T
   }
 
   /**
@@ -264,11 +162,11 @@ export class CourseApiService {
   }
 
   /**
-   * Оценка работы ментором (для админки и тестирования)
+   * Оценка работы студента ментором
    */
   static async gradeAssignment(
     id: string,
-    payload: { status: 'passed' | 'rejected'; score: number; comment: string; reviewerName?: string }
+    payload: { userId: string; status: 'passed' | 'rejected'; score: number; comment: string }
   ): Promise<AssignmentItem> {
     const data = await sendJson<{ assignment: AssignmentItem }>(`${API_BASE_URL}/assignments/${id}/grade`, 'PATCH', payload)
     return data.assignment

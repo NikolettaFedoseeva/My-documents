@@ -1,54 +1,52 @@
 import { Router, Response } from 'express'
-import { AssignmentsService } from './assignments.service'
+import { AssignmentError, AssignmentsService } from './assignments.service'
 import { authMiddleware, requireRoles, AuthenticatedRequest } from '../../middlewares/auth.middleware'
 
 export const assignmentsRouter = Router()
 
 assignmentsRouter.use(authMiddleware)
 
-// Получить все задания текущего пользователя
-assignmentsRouter.get('/', async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const userId = req.user!.userId
-    const items = await AssignmentsService.getUserAssignments(userId)
-    res.json(items)
-  } catch (err: any) {
-    res.status(500).json({ success: false, errorMessage: err.message })
-  }
-})
+const mentorsOnly = requireRoles('admin', 'teacher', 'author')
 
-// Отправить решение задания
-assignmentsRouter.post('/:id/submit', async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const userId = req.user!.userId
-    const { repoUrl, code, notes } = req.body
-    const updated = await AssignmentsService.submitAssignment(userId, req.params.id, {
-      repoUrl,
-      code,
-      notes,
-    })
-    res.json({ success: true, assignment: updated })
-  } catch (err: any) {
-    res.status(400).json({ success: false, errorMessage: err.message })
-  }
-})
-
-// Оценить задание ментором
-assignmentsRouter.patch('/:id/grade', requireRoles('admin', 'teacher', 'author'), async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const userId = typeof req.body.userId === 'string' && req.body.userId ? req.body.userId : req.user!.userId
-    const { status, score, comment, reviewerName } = req.body
-    if (status !== 'passed' && status !== 'rejected') {
-      return res.status(400).json({ success: false, errorMessage: 'Статус должен быть passed или rejected.' })
+const handle =
+  (action: (req: AuthenticatedRequest) => Promise<unknown>) => async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      res.json(await action(req))
+    } catch (err: any) {
+      const status = err instanceof AssignmentError ? err.status : 500
+      res.status(status).json({ success: false, errorMessage: err.message })
     }
-    const updated = await AssignmentsService.gradeAssignment(userId, req.params.id, {
-      status,
-      score: Math.min(100, Math.max(0, Number(score) || 0)),
-      comment: comment || 'Работа проверена.',
-      reviewerName,
-    })
-    res.json({ success: true, assignment: updated })
-  } catch (err: any) {
-    res.status(400).json({ success: false, errorMessage: err.message })
   }
-})
+
+// Задания текущего пользователя
+assignmentsRouter.get('/', handle((req) => AssignmentsService.getUserAssignments(req.user!.userId)))
+
+// Работы, ожидающие проверки
+assignmentsRouter.get('/review', mentorsOnly, handle((req) => AssignmentsService.getReviewQueue(req.user!)))
+
+assignmentsRouter.post(
+  '/:id/submit',
+  handle(async (req) => ({
+    success: true,
+    assignment: await AssignmentsService.submitAssignment(req.user!.userId, req.params.id, req.body || {}),
+  }))
+)
+
+assignmentsRouter.patch(
+  '/:id/grade',
+  mentorsOnly,
+  handle(async (req) => {
+    const { userId, status, score, comment } = req.body || {}
+    if (status !== 'passed' && status !== 'rejected') {
+      throw new AssignmentError('Статус должен быть passed или rejected.')
+    }
+    if (typeof userId !== 'string' || !userId) throw new AssignmentError('Не указан студент.')
+
+    const assignment = await AssignmentsService.gradeAssignment(req.user!, userId, req.params.id, {
+      status,
+      score: Number(score) || 0,
+      comment: comment || 'Работа проверена.',
+    })
+    return { success: true, assignment }
+  })
+)
