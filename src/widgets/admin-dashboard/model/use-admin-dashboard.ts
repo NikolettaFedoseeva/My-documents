@@ -1,25 +1,22 @@
 import { ref, computed, onMounted } from 'vue'
 import { User, UserRole, UserApiService } from '@/entities/user'
 import { CourseCodex, DocApiService, useDocProgressStore } from '@/entities/doc'
+import { API_BASE_URL, apiFetch, sendJson } from '@/shared/api'
 
 export type AdminTab = 'users' | 'courses' | 'analytics' | 'settings'
 
-const SETTINGS_KEY = 'lern_admin_system_settings_v1'
+const SETTINGS_URL = `${API_BASE_URL}/settings`
 
 export interface SystemSettings {
   registrationEnabled: boolean
   defaultRole: UserRole
   maintenanceMode: boolean
-  requireEmailVerification: boolean
-  maxUploadSizeMb: number
 }
 
 const DEFAULT_SETTINGS: SystemSettings = {
   registrationEnabled: true,
   defaultRole: 'student',
   maintenanceMode: false,
-  requireEmailVerification: false,
-  maxUploadSizeMb: 25,
 }
 
 export function useAdminDashboard() {
@@ -117,9 +114,9 @@ export function useAdminDashboard() {
       courses.value = coursesData
 
       // Загрузка настроек
-      const rawSettings = localStorage.getItem(SETTINGS_KEY)
-      if (rawSettings) {
-        settings.value = { ...DEFAULT_SETTINGS, ...JSON.parse(rawSettings) }
+      const loaded = await apiFetch<SystemSettings>(SETTINGS_URL)
+      if (loaded.ok && loaded.data) {
+        settings.value = loaded.data
       }
     } catch (err) {
       console.error('[useAdminDashboard] Ошибка загрузки данных админки:', err)
@@ -195,9 +192,13 @@ export function useAdminDashboard() {
     }
   }
 
-  const saveSettings = (): void => {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings.value))
-    showNotification('Системные настройки успешно сохранены')
+  const saveSettings = async (): Promise<void> => {
+    try {
+      settings.value = await sendJson<SystemSettings>(SETTINGS_URL, 'PUT', settings.value)
+      showNotification('Системные настройки успешно сохранены')
+    } catch (err) {
+      showNotification((err as Error).message)
+    }
   }
 
   const resetAllDemoData = (): void => {

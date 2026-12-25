@@ -70,6 +70,17 @@ export class AuthApiService {
   }
 
   /**
+   * Новый пароль по ссылке из письма
+   */
+  static async confirmReset(token: string, password: string): Promise<AuthResponse> {
+    try {
+      return await AuthApiService.post('/reset-password', { token, password })
+    } catch (err) {
+      return { success: false, errorMessage: NETWORK_ERROR_MESSAGE }
+    }
+  }
+
+  /**
    * Выход: удаляет токен из хранилища
    */
   static logout(): void {

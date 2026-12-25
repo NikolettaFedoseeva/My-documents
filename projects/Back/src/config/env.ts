@@ -33,6 +33,11 @@ export const env = {
   supabaseUrl: requireEnv('SUPABASE_URL'),
   supabaseAnonKey: requireEnv('SUPABASE_ANON_KEY'),
   supabaseServiceRoleKey: requireEnv('SUPABASE_SERVICE_ROLE_KEY'),
+  /** Ключ Resend для писем; без него письма не отправляются */
+  resendApiKey: (process.env.RESEND_API_KEY || '').trim(),
+  mailFrom: (process.env.MAIL_FROM || 'LERN <onboarding@resend.dev>').trim(),
+  /** Адрес фронтенда для ссылок в письмах */
+  appUrl: (process.env.APP_URL || 'http://localhost:1000').trim().replace(/\/+$/, ''),
   corsOrigins: (process.env.CORS_ORIGIN || 'http://localhost:1000,http://localhost:8080')
     .split(',')
     .map((o) => o.trim())

@@ -9,6 +9,9 @@ export interface UserRecord {
   role: UserRole
   status: UserStatus
   avatar_url?: string
+  avatar?: string
+  xp?: number
+  level?: number
   created_at: string
   updated_at: string
 }

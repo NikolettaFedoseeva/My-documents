@@ -1,5 +1,6 @@
 import { Router, Response } from 'express'
 import { AuthService } from './auth.service'
+import { UsersService } from '../users/users.service'
 import { authMiddleware, AuthenticatedRequest } from '../../middlewares/auth.middleware'
 import { loginLimiter, registerLimiter, forgotPasswordLimiter } from '../../middlewares/rate-limit'
 
@@ -36,6 +37,17 @@ router.post('/login', loginLimiter, async (req, res) => {
 })
 
 /**
+ * PATCH /api/auth/password - Смена своего пароля
+ */
+router.patch('/password', loginLimiter, authMiddleware, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    res.json(await AuthService.changePassword(req.user!.userId, req.body || {}))
+  } catch (err: any) {
+    res.status(400).json({ success: false, errorMessage: err.message })
+  }
+})
+
+/**
  * POST /api/auth/forgot-password - Запрос сброса пароля
  */
 router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
@@ -51,6 +63,17 @@ router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
 })
 
 /**
+ * POST /api/auth/reset-password - Новый пароль по ссылке из письма
+ */
+router.post('/reset-password', loginLimiter, async (req, res) => {
+  try {
+    res.json(await AuthService.confirmReset(req.body || {}))
+  } catch (err: any) {
+    res.status(400).json({ success: false, errorMessage: err.message })
+  }
+})
+
+/**
  * POST /api/auth/logout - Выход из аккаунта
  */
 router.post('/logout', (req, res) => {
@@ -61,11 +84,13 @@ router.post('/logout', (req, res) => {
 /**
  * GET /api/auth/me - Защищенный маршрут получения профиля по JWT
  */
-router.get('/me', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
-  res.json({
-    success: true,
-    user: req.user,
-  })
+router.get('/me', authMiddleware, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const profile = await UsersService.getUserById(req.user!.userId)
+    res.json({ success: true, user: { ...profile, userId: profile.id } })
+  } catch (err: any) {
+    res.status(404).json({ success: false, errorMessage: err.message })
+  }
 })
 
 export const authRouter = router

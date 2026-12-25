@@ -234,3 +234,20 @@ VALUES
   ('assign-pg-btree', 'Лабораторная №4: Оптимизация запросов и EXPLAIN ANALYZE', 'PostgreSQL: От индексов до оптимизации', 'postgres-db', 'lab', 'Настроить B-Tree и GIN индексы для таблицы заказов на 1 000 000 строк.',
    '["Запрос фильтрации быстрее 10 мс", "Нет Seq Scan", "Отчёт с EXPLAIN (ANALYZE, BUFFERS)"]'::jsonb, 150, 4)
 ON CONFLICT (id) DO NOTHING;
+
+-- ========================================================
+-- НАСТРОЙКИ ПЛАТФОРМЫ
+-- ========================================================
+CREATE TABLE IF NOT EXISTS public.platform_settings (
+  id TEXT PRIMARY KEY,
+  data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- RLS без политик: доступ только через бэкенд
+ALTER TABLE public.platform_settings ENABLE ROW LEVEL SECURITY;
+
+-- Одноразовые ссылки сброса пароля
+ALTER TABLE public.users
+  ADD COLUMN IF NOT EXISTS reset_token_hash TEXT,
+  ADD COLUMN IF NOT EXISTS reset_expires_at TIMESTAMPTZ;

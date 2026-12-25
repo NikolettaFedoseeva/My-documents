@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useUserSessionStore } from '@/entities/user'
+import { API_BASE_URL, sendJson } from '@/shared/api'
 
 // #region defineProps
 interface Props {
@@ -9,11 +11,13 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  initialName: 'Николай Админ',
-  initialEmail: 'admin@lern.dev',
-  initialAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+  initialName: '',
+  initialEmail: '',
+  initialAvatar: '',
 })
 // #endregion defineProps
+
+const sessionStore = useUserSessionStore()
 
 // #region refs
 const name = ref<string>(props.initialName)
@@ -22,14 +26,34 @@ const avatar = ref<string>(props.initialAvatar)
 const currentPassword = ref<string>('')
 const newPassword = ref<string>('')
 const isSaved = ref<boolean>(false)
+const isSaving = ref<boolean>(false)
+const errorMessage = ref<string>('')
 // #endregion refs
 
 // #region Функции
-const onSave = (): void => {
-  isSaved.value = true
-  setTimeout(() => {
-    isSaved.value = false
-  }, 2500)
+const onSave = async (): Promise<void> => {
+  isSaving.value = true
+  isSaved.value = false
+  errorMessage.value = ''
+  try {
+    const userId = sessionStore.currentUser.id
+    await sendJson(`${API_BASE_URL}/users/${userId}/profile`, 'PATCH', { name: name.value, avatar: avatar.value })
+    sessionStore.loginAs({ ...sessionStore.currentUser, name: name.value.trim(), avatar: avatar.value })
+
+    if (newPassword.value) {
+      await sendJson(`${API_BASE_URL}/auth/password`, 'PATCH', {
+        currentPassword: currentPassword.value,
+        newPassword: newPassword.value,
+      })
+      currentPassword.value = ''
+      newPassword.value = ''
+    }
+    isSaved.value = true
+  } catch (err) {
+    errorMessage.value = (err as Error).message
+  } finally {
+    isSaving.value = false
+  }
 }
 // #endregion Функции
 </script>
@@ -39,6 +63,7 @@ const onSave = (): void => {
     <div v-if="isSaved" class="edit-profile-form__success">
       <span>✓ Изменения профиля успешно сохранены!</span>
     </div>
+    <p v-if="errorMessage" class="edit-profile-form__error" role="alert">{{ errorMessage }}</p>
 
     <!-- Аватар -->
     <div class="edit-profile-form__avatar-section">
@@ -47,6 +72,11 @@ const onSave = (): void => {
         <span class="edit-profile-form__avatar-title">Фото профиля</span>
         <span class="edit-profile-form__avatar-hint">Рекомендуемый размер: 200x200px</span>
       </div>
+    </div>
+
+    <div class="edit-profile-form__field">
+      <label class="edit-profile-form__label">Ссылка на аватар</label>
+      <input v-model="avatar" type="url" class="edit-profile-form__input" placeholder="https://..." />
     </div>
 
     <!-- Поле Имя -->
@@ -58,7 +88,7 @@ const onSave = (): void => {
     <!-- Поле Email -->
     <div class="edit-profile-form__field">
       <label class="edit-profile-form__label">Email</label>
-      <input v-model="email" type="email" class="edit-profile-form__input" />
+      <input :value="email" type="email" class="edit-profile-form__input" readonly />
     </div>
 
     <div class="edit-profile-form__divider"></div>
@@ -77,13 +107,18 @@ const onSave = (): void => {
       <input v-model="newPassword" type="password" class="edit-profile-form__input" placeholder="Введите новый пароль" />
     </div>
 
-    <button type="submit" class="edit-profile-form__btn">
-      Сохранить изменения
+    <button type="submit" class="edit-profile-form__btn" :disabled="isSaving">
+      {{ isSaving ? 'Сохранение...' : 'Сохранить изменения' }}
     </button>
   </form>
 </template>
 
 <style scoped lang="scss">
+.edit-profile-form__error {
+  margin: 0;
+  color: #f87171;
+}
+
 .edit-profile-form {
   display: flex;
   flex-direction: column;

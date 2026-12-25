@@ -17,6 +17,9 @@ const route = useRoute()
 const sessionStore = useUserSessionStore()
 
 // #region refs
+// Токен из письма приходит после «#»: /auth#reset=...
+const resetToken = ref<string>(new URLSearchParams(route.hash.slice(1)).get('reset') || '')
+const newPassword = ref<string>('')
 const activeMode = ref<AuthMode>('login')
 const isSubmitting = ref<boolean>(false)
 const errorMessage = ref<string>('')
@@ -147,6 +150,30 @@ const handleForgotPassword = async (): Promise<void> => {
   }
 }
 
+const handleResetPassword = async (): Promise<void> => {
+  isSubmitting.value = true
+  errorMessage.value = ''
+  try {
+    const res = await AuthApiService.confirmReset(resetToken.value, newPassword.value)
+    if (res.success) {
+      resetToken.value = ''
+      newPassword.value = ''
+      router.replace({ path: '/auth' })
+      successMessage.value = 'Пароль изменён. Войдите с новым паролем.'
+    } else {
+      errorMessage.value = res.errorMessage || 'Не удалось сменить пароль'
+    }
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+const cancelReset = (): void => {
+  resetToken.value = ''
+  errorMessage.value = ''
+  router.replace({ path: '/auth' })
+}
+
 // #endregion Функции
 </script>
 
@@ -159,7 +186,9 @@ const handleForgotPassword = async (): Promise<void> => {
       </div>
       <p class="auth-card__subtitle">
         {{
-          activeMode === 'login'
+          resetToken
+            ? 'Задайте новый пароль'
+            : activeMode === 'login'
             ? 'Войдите в свою учетную запись'
             : activeMode === 'register'
             ? 'Создайте новый аккаунт на платформе'
@@ -173,68 +202,96 @@ const handleForgotPassword = async (): Promise<void> => {
       <span>{{ redirectNotice }}</span>
     </div>
 
-    <!-- Табы Login / Register -->
-    <AuthCardTabs
-      v-if="activeMode !== 'forgot'"
-      :active-mode="activeMode"
-      @change-mode="changeMode"
-    />
-
-    <!-- Сообщение об успехе -->
-    <div v-if="successMessage" class="auth-card__success">
-      <span>🎉 {{ successMessage }}</span>
-    </div>
-
-    <!-- Форма Входа -->
-    <LoginForm
-      v-if="activeMode === 'login'"
-      :is-submitting="isSubmitting"
-      :error-message="errorMessage"
-      @submit="handleLogin"
-      @forgot-password="changeMode('forgot')"
-    />
-
-    <!-- Форма Регистрации -->
-    <RegisterForm
-      v-else-if="activeMode === 'register'"
-      :is-submitting="isSubmitting"
-      :error-message="errorMessage"
-      @submit="handleRegister"
-    />
-
-    <!-- Форма Сброса Пароля -->
-    <div v-else-if="activeMode === 'forgot'" class="auth-card__forgot">
+    <!-- Новый пароль по ссылке из письма -->
+    <form v-if="resetToken" class="auth-card__forgot" @submit.prevent="handleResetPassword">
       <div v-if="errorMessage" class="auth-card__error">
         <span>⚠️ {{ errorMessage }}</span>
       </div>
 
       <div class="auth-card__field">
-        <label class="auth-card__label">Ваш Email</label>
+        <label class="auth-card__label">Новый пароль</label>
         <input
-          v-model="forgotEmail"
-          type="email"
+          v-model="newPassword"
+          type="password"
           class="auth-card__input"
-          placeholder="name@example.com"
+          autocomplete="new-password"
+          minlength="8"
+          required
+          placeholder="Не меньше 8 символов"
         />
       </div>
 
-      <button
-        type="button"
-        class="auth-card__submit-btn"
-        :disabled="isSubmitting"
-        @click="handleForgotPassword"
-      >
-        <span>Отправить инструкцию</span>
+      <button type="submit" class="auth-card__submit-btn" :disabled="isSubmitting">
+        <span>Сохранить пароль</span>
       </button>
 
-      <button
-        type="button"
-        class="auth-card__back-btn"
-        @click="changeMode('login')"
-      >
-        ← Вернуться ко входу
-      </button>
-    </div>
+      <button type="button" class="auth-card__back-btn" @click="cancelReset">← Вернуться ко входу</button>
+    </form>
+
+    <template v-else>
+      <!-- Табы Login / Register -->
+      <AuthCardTabs
+        v-if="activeMode !== 'forgot'"
+        :active-mode="activeMode"
+        @change-mode="changeMode"
+      />
+
+      <!-- Сообщение об успехе -->
+      <div v-if="successMessage" class="auth-card__success">
+        <span>🎉 {{ successMessage }}</span>
+      </div>
+
+      <!-- Форма Входа -->
+      <LoginForm
+        v-if="activeMode === 'login'"
+        :is-submitting="isSubmitting"
+        :error-message="errorMessage"
+        @submit="handleLogin"
+        @forgot-password="changeMode('forgot')"
+      />
+
+      <!-- Форма Регистрации -->
+      <RegisterForm
+        v-else-if="activeMode === 'register'"
+        :is-submitting="isSubmitting"
+        :error-message="errorMessage"
+        @submit="handleRegister"
+      />
+
+      <!-- Форма Сброса Пароля -->
+      <div v-else-if="activeMode === 'forgot'" class="auth-card__forgot">
+        <div v-if="errorMessage" class="auth-card__error">
+          <span>⚠️ {{ errorMessage }}</span>
+        </div>
+
+        <div class="auth-card__field">
+          <label class="auth-card__label">Ваш Email</label>
+          <input
+            v-model="forgotEmail"
+            type="email"
+            class="auth-card__input"
+            placeholder="name@example.com"
+          />
+        </div>
+
+        <button
+          type="button"
+          class="auth-card__submit-btn"
+          :disabled="isSubmitting"
+          @click="handleForgotPassword"
+        >
+          <span>Отправить инструкцию</span>
+        </button>
+
+        <button
+          type="button"
+          class="auth-card__back-btn"
+          @click="changeMode('login')"
+        >
+          ← Вернуться ко входу
+        </button>
+      </div>
+    </template>
   </div>
 </template>
 

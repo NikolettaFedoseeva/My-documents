@@ -57,29 +57,14 @@ const confirmReset = (): void => {
             class="setting-select"
           >
             <option value="student">🎓 Студент</option>
-            <option value="guest">👤 Гость</option>
             <option value="author">✍️ Автор</option>
           </select>
         </div>
 
         <div class="setting-item">
           <div class="setting-info">
-            <span class="setting-name">Обязательная верификация Email</span>
-            <span class="setting-desc">Требовать подтверждение почты перед доступом к тестам</span>
-          </div>
-          <label class="switch">
-            <input
-              v-model="props.settings.requireEmailVerification"
-              type="checkbox"
-            />
-            <span class="slider"></span>
-          </label>
-        </div>
-
-        <div class="setting-item">
-          <div class="setting-info">
             <span class="setting-name">Режим технического обслуживания</span>
-            <span class="setting-desc">Ограничивает доступ для студентов на время обновлений</span>
+            <span class="setting-desc">Изменения доступны только администратору, чтение открыто всем</span>
           </div>
           <label class="switch">
             <input
@@ -88,20 +73,6 @@ const confirmReset = (): void => {
             />
             <span class="slider"></span>
           </label>
-        </div>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-name">Лимит размера файлов (МБ)</span>
-            <span class="setting-desc">Максимальный объем иллюстраций и медиа в статьях</span>
-          </div>
-          <input
-            v-model.number="props.settings.maxUploadSizeMb"
-            type="number"
-            class="setting-input-number"
-            min="1"
-            max="100"
-          />
         </div>
       </div>
 
@@ -201,21 +172,6 @@ const confirmReset = (): void => {
 }
 
 .setting-select,
-.setting-input-number {
-  background: rgba(30, 41, 59, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 8px;
-  padding: 0.5rem 0.8rem;
-  color: #ffffff;
-  font-size: 0.875rem;
-  outline: none;
-}
-
-.setting-input-number {
-  width: 90px;
-  text-align: center;
-}
-
 .settings-actions {
   display: flex;
   justify-content: flex-end;

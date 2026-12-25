@@ -3,6 +3,8 @@ import cors from 'cors'
 import helmet from 'helmet'
 import cookieParser from 'cookie-parser'
 import { env } from './config/env'
+import { maintenanceGuard } from './middlewares/maintenance'
+import { settingsRouter } from './modules/settings/settings.controller'
 import { authRouter } from './modules/auth/auth.controller'
 import { usersRouter } from './modules/users/users.controller'
 import { coursesRouter } from './modules/courses/courses.controller'
@@ -52,11 +54,15 @@ app.get('/api/health', (req, res) => {
 })
 
 // Подключение роутеров API
+app.use('/api', (req, res, next) => {
+  maintenanceGuard(req, res, next).catch(next)
+})
 app.use('/api/auth', authRouter)
 app.use('/api/users', usersRouter)
 app.use('/api/courses', coursesRouter)
 app.use('/api/progress', progressRouter)
 app.use('/api/assignments', assignmentsRouter)
+app.use('/api/settings', settingsRouter)
 
 app.use('/api', (req, res) => {
   res.status(404).json({ success: false, errorMessage: 'Маршрут не найден.' })

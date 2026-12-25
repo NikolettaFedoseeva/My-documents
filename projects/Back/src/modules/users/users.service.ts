@@ -87,12 +87,20 @@ export class UsersService {
     return data
   }
 
-  static async updateProfile(id: string, payload: { name?: string; avatar?: string }) {
+  static async updateProfile(id: string, payload: { name?: unknown; avatar?: unknown }) {
+    const name = typeof payload.name === 'string' ? payload.name.trim() : ''
+    const avatar = typeof payload.avatar === 'string' ? payload.avatar.trim() : ''
+    if (payload.name !== undefined && (!name || name.length > 100)) {
+      throw new Error('Имя должно содержать от 1 до 100 символов.')
+    }
+    if (avatar && (!/^https?:\/\//i.test(avatar) || avatar.length > 2000)) {
+      throw new Error('Ссылка на аватар должна начинаться с http:// или https://')
+    }
     const { data, error } = await supabaseAdmin
       .from('users')
       .update({
-        ...(payload.name && { name: payload.name.trim() }),
-        ...(payload.avatar && { avatar: payload.avatar }),
+        ...(name && { name }),
+        ...(avatar && { avatar }),
         updated_at: new Date().toISOString(),
       })
       .eq('id', id)
